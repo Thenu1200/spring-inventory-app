@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{menu.dashboard})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('dashboard')}"></div>
+        <main class="app-main">
+            <h1 th:text="#{menu.dashboard}">ダッシュボード</h1>
+        </main>
+    </div>
+</body>
+</html>

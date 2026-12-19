@@ -10,3 +10,6 @@ spring:
       ddl-auto: validate
     open-in-view: false
     show-sql: true
+  web:
+    locale: ja
+    locale-resolver: fixed

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+    <head th:fragment="head(title)">
+        <meta charset="UTF-8">
+        <title th:text="${title} + ' | ' + #{app.name}">タイトル</title>
+         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous"> 
+         <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+        <link rel="stylesheet" th:href="@{/css/app.css}">
+    </head>
+    <body>
+        <header th:fragment="header" class="app-header navbar px-4">
+          <a class="navbar-brand text-white fw-bold" th:href="@{/}" th:text="#{app.name}">在庫・受注管理システム</a>
+        </header>
+
+        <nav th:fragment="sidebar(active)" class="app-sidebar">
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'dashboard'} ? 'active'"
+                    th:href="@{/}" th:text="#{menu.dashboard}">ダッシュボード</a>
+                </li>
+
+                <li class="menu-heading" th:text="#{menu.section.business}">業務</li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'orders'} ? 'active'"
+                    th:href="@{/orders}" th:text="#{menu.orders}">受注管理</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'stock'} ? 'active'"
+                    th:href="@{/stock}" th:text="#{menu.stock}">在庫管理</a>
+                </li>
+
+                <li class="menu-heading" th:text="#{menu.section.master}">マスタ管理</li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'products'} ? 'active'"
+                    th:href="@{/products}" th:text="#{menu.products}">商品管理</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'customers'} ? 'active'"
+                    th:href="@{/customers}" th:text="#{menu.customers}">顧客管理</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'categories'} ? 'active'"
+                    th:href="@{/categories}" th:text="#{menu.categories}">カテゴリ管理</a>
+                </li>
+            </ul>
+        </nav>
+    </body>
+</html>

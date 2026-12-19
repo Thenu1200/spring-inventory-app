@@ -1,0 +1,42 @@
+body {
+    font-family: "Noto Sans JP", sans-serif;
+    background-color: #f4f6f9;
+}
+
+/* Header */
+.app-header {
+    background-color: #1f3a5f;
+    height: 56px;
+}
+
+/* Sidebar */
+.app-sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    min-height: calc(100vh - 56px);
+    background-color: #fff;
+    border-right: 1px solid #dee2e6;
+    padding: 1rem 0.75rem;
+}
+.app-sidebar .nav-link {
+    color: #333;
+}
+.app-sidebar .nav-link:hover {
+    background-color: #eef2f7;
+}
+.app-sidebar .nav-link.active {
+    background-color: #1f3a5f;
+    color: #fff;
+}
+.menu-heading {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #6c757d;
+    padding: 1rem 0.75rem 0.25rem;
+}
+
+/* Main content area */
+.app-main {
+    flex-grow: 1;
+    padding: 2rem;
+}
