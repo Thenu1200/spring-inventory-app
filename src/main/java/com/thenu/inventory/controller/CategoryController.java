@@ -81,6 +81,7 @@ public class CategoryController {
                             BindingResult result,
                             RedirectAttributes redirectAttributes,
                             Model model) {
+            model.addAttribute("categoryId", id);
             if (result.hasErrors()) {
                 return "categories/form"; // show the form again with errors
             }
@@ -88,11 +89,9 @@ public class CategoryController {
                 categoryService.update(id, form);
             } catch (DuplicateCategoryNameException e) {
                 result.rejectValue("name", "category.name.duplicate");
-                model.addAttribute("categoryId", id);
                 return "categories/form";
             }
             redirectAttributes.addFlashAttribute("message", msg("message.updated"));
-            model.addAttribute("categoryId", id);
             return "redirect:/categories";
         }
         
