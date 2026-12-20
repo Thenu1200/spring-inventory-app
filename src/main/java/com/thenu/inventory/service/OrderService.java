@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +19,11 @@ import com.thenu.inventory.entity.enums.MovementReason;
 import com.thenu.inventory.exception.CustomerNotFoundException;
 import com.thenu.inventory.exception.InactiveCustomerException;
 import com.thenu.inventory.exception.InactiveProductException;
+import com.thenu.inventory.exception.OrderNotFoundException;
 import com.thenu.inventory.exception.ProductNotFoundException;
 import com.thenu.inventory.form.OrderForm;
 import com.thenu.inventory.form.OrderLineForm;
+import com.thenu.inventory.form.OrderSearchForm;
 import com.thenu.inventory.repository.CustomerRepository;
 import com.thenu.inventory.repository.OrderRepository;
 import com.thenu.inventory.repository.ProductRepository;
@@ -49,6 +53,29 @@ public class OrderService {
         this.taxCalculator = taxCalculator;
         this.orderNumberGenerator = orderNumberGenerator;
     }
+
+    // ---------- reading (the class default: readOnly = true) ----------
+
+    // 受注一覧: one page of orders matching the filters, each with its customer (one query + a count)
+    public Page<Order> search(OrderSearchForm criteria, Pageable pageable) {
+        return orderRepository.search(criteria.getStatus(), criteria.getKeyword(),
+                criteria.getOrderedFrom(), criteria.getOrderedBefore(), pageable);
+    }
+
+    // 受注詳細: the order with its customer, items and products (one query)
+    public Order findDetail(Integer id) {
+        return orderRepository.findDetailById(id)
+                .orElseThrow(() -> new OrderNotFoundException(id));
+    }
+
+    // Subtotal and tax per tax rate (10%対象 / 8%対象), as an invoice (適格請求書) shows them.
+    // The items keep the price and tax rate from the time of the order, so this always gives
+    // the same result as when the order was placed, even if a product's price changes later.
+    public TaxResult taxBreakdown(Order order) {
+        return taxCalculator.calculate(order.getItems());
+    }
+
+    // ---------- writing ----------
 
     /**
      * 受注登録: creates the order, its items, takes the stock out and records the movements.

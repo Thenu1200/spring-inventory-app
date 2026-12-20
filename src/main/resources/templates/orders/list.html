@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from OrderController.list):
+    searchForm   : OrderSearchForm   the filters, as given in the URL
+    orders       : Page<Order>       one page of results; each order's customer is already loaded (JOIN FETCH)
+    statuses     : OrderStatus[]     for the status dropdown
+    pageLinkBase : String            "/orders?status=...&page=", the paging links add the page number
+-->
+<head th:replace="~{fragments/layout :: head(#{order.list.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('orders')}"></div>
+        <main class="app-main">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0" th:text="#{order.list.title}">受注一覧</h1>
+                <a th:href="@{/orders/new}" class="btn btn-primary" th:text="#{order.new.title}">受注登録</a>
+            </div>
+
+            <!-- Search: a GET form, so the filters are part of the URL and the page can be bookmarked -->
+            <form th:action="@{/orders}" th:object="${searchForm}" method="get"
+                  class="row g-2 align-items-end mb-3" style="max-width: 1000px">
+                <div class="col-md-2">
+                    <select th:field="*{status}" class="form-select">
+                        <option value="" th:text="#{order.search.status.all}">すべての状態</option>
+                        <option th:each="s : ${statuses}" th:value="${s}" th:text="#{${s.messageKey}}">受付</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="search" th:field="*{keyword}" class="form-control"
+                           th:placeholder="#{order.search.keyword.placeholder}">
+                </div>
+                <div class="col-md-2">
+                    <label for="dateFrom" class="form-label small mb-0" th:text="#{order.search.dateFrom}">受注日（から）</label>
+                    <input type="date" th:field="*{dateFrom}" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label for="dateTo" class="form-label small mb-0" th:text="#{order.search.dateTo}">受注日（まで）</label>
+                    <input type="date" th:field="*{dateTo}" class="form-control">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-primary text-nowrap" th:text="#{button.search}">検索</button>
+                    <a th:unless="${searchForm.empty}" th:href="@{/orders}" class="btn btn-outline-secondary text-nowrap"
+                       th:text="#{order.search.clear}">クリア</a>
+                </div>
+            </form>
+
+            <p class="text-muted small mb-2" th:text="#{order.list.count(${orders.totalElements})}">全5件</p>
+
+            <table class="table table-bordered table-hover align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 190px" th:text="#{order.orderNumber}">受注番号</th>
+                        <th style="width: 150px" th:text="#{order.orderDate}">受注日</th>
+                        <th th:text="#{order.customer}">顧客</th>
+                        <th style="width: 130px" class="text-end" th:text="#{order.total}">合計</th>
+                        <th style="width: 110px" class="text-center" th:text="#{order.status}">状態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- ${o.customer.companyName} needs no extra query: the customer came with the order (JOIN FETCH) -->
+                    <tr th:each="o : ${orders}">
+                        <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.orderNumber}">ORD-20261212-0001</a></td>
+                        <td th:text="${#temporals.format(o.orderDate, 'yyyy/MM/dd HH:mm')}">2026/12/12 10:00</td>
+                        <td>
+                            <div th:text="${o.customer.companyName}">株式会社サンプル商事</div>
+                            <small class="text-muted" th:if="${o.customerPoNumber}" th:text="${o.customerPoNumber}">PO-123</small>
+                        </td>
+                        <td class="text-end" th:text="'¥' + ${#numbers.formatInteger(o.total, 1, 'COMMA')}">¥16,316</td>
+                        <td class="text-center">
+                            <span th:replace="~{orders/fragments :: statusBadge(${o.status})}">受付</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${orders.empty}">
+                        <td colspan="5" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Paging: page numbers are 0-based in the URL, shown 1-based -->
+            <nav th:if="${orders.totalPages > 1}">
+                <ul class="pagination">
+                    <li class="page-item" th:classappend="${orders.first} ? 'disabled'">
+                        <a class="page-link" th:href="@{${pageLinkBase + (orders.number - 1)}}"
+                           th:text="#{order.pager.previous}">前へ</a>
+                    </li>
+                    <li class="page-item" th:each="i : ${#numbers.sequence(0, orders.totalPages - 1)}"
+                        th:classappend="${i == orders.number} ? 'active'">
+                        <a class="page-link" th:href="@{${pageLinkBase + i}}" th:text="${i + 1}">1</a>
+                    </li>
+                    <li class="page-item" th:classappend="${orders.last} ? 'disabled'">
+                        <a class="page-link" th:href="@{${pageLinkBase + (orders.number + 1)}}"
+                           th:text="#{order.pager.next}">次へ</a>
+                    </li>
+                </ul>
+            </nav>
+
+        </main>
+    </div>
+</body>
+</html>

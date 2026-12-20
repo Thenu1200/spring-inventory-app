@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!-- 受注ステータスのバッジ, shared by the list and the detail page.
+         Usage: <span th:replace="~{orders/fragments :: statusBadge(${order.status})}"></span>
+         The label comes from messages.properties via OrderStatus.getMessageKey(). -->
+    <span th:fragment="statusBadge(status)" class="badge"
+          th:classappend="${status.name() == 'RECEIVED'} ? 'text-bg-primary'
+                        : (${status.name() == 'SHIPPED'} ? 'text-bg-success' : 'text-bg-secondary')"
+          th:text="#{${status.messageKey}}">受付</span>
+</body>
+</html>

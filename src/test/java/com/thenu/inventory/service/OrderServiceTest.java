@@ -41,9 +41,9 @@ class OrderServiceTest {
     // Seed data ids (V2__seed_data.sql)
     private static final int CUSTOMER_TEST_KOGYO = 2;      // 有限会社テスト工業 (active)
     private static final int CUSTOMER_HIKARI = 5;          // 合同会社ひかり設計 (inactive)
-    private static final int PEN_BLACK = 1;                // ¥120, 10%, stock 150
-    private static final int ERASER = 4;                   // ¥100, 10%, stock 20
-    private static final int GREEN_TEA = 10;               // ¥2,400, 8%, stock 3
+    private static final int PEN_BLACK = 1;                // ¥120, 10%
+    private static final int ERASER = 4;                   // ¥100, 10%
+    private static final int GREEN_TEA = 10;               // ¥2,400, 8%, little stock
     private static final int GARBAGE_BAGS = 15;            // inactive (廃番)
 
     @Autowired
@@ -54,9 +54,18 @@ class OrderServiceTest {
 
     private DatabaseSnapshot snapshot;
 
+    // Stock at the start of each test. The tests compare against these instead of the
+    // seed values, so orders placed in the app during development don't break them.
+    private int penBefore;
+    private int eraserBefore;
+    private int teaBefore;
+
     @BeforeEach
     void rememberDatabaseState() {
         snapshot = DatabaseSnapshot.take(jdbc);
+        penBefore = stockOf(PEN_BLACK);
+        eraserBefore = stockOf(ERASER);
+        teaBefore = stockOf(GREEN_TEA);
     }
 
     @AfterEach
@@ -98,8 +107,8 @@ class OrderServiceTest {
         assertThat(((Number) items.get(1).get("tax_rate")).intValue()).isEqualTo(8);
 
         // Stock taken out
-        assertThat(stockOf(PEN_BLACK)).isEqualTo(140);
-        assertThat(stockOf(GREEN_TEA)).isEqualTo(2);
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore - 10);
+        assertThat(stockOf(GREEN_TEA)).isEqualTo(teaBefore - 1);
 
         // One ORDER movement per line, linked to the order
         List<Map<String, Object>> movements = jdbc.queryForList(
@@ -133,17 +142,17 @@ class OrderServiceTest {
         int movementsBefore = count("stock_movements");
 
         OrderForm form = form(CUSTOMER_TEST_KOGYO,
-                line(PEN_BLACK, 1),     // OK: 150 in stock
-                line(ERASER, 1),        // OK: 20 in stock
-                line(GREEN_TEA, 5));    // FAILS: only 3 in stock
+                line(PEN_BLACK, 1),                 // OK
+                line(ERASER, 1),                    // OK
+                line(GREEN_TEA, teaBefore + 1));    // FAILS: one more than in stock
 
         assertThatThrownBy(() -> orderService.placeOrder(form))
                 .isInstanceOf(InsufficientStockException.class);
 
         // The first two lines had already reduced stock in memory; the rollback undid it
-        assertThat(stockOf(PEN_BLACK)).isEqualTo(150);
-        assertThat(stockOf(ERASER)).isEqualTo(20);
-        assertThat(stockOf(GREEN_TEA)).isEqualTo(3);
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore);
+        assertThat(stockOf(ERASER)).isEqualTo(eraserBefore);
+        assertThat(stockOf(GREEN_TEA)).isEqualTo(teaBefore);
         // and nothing was written
         assertThat(count("orders")).isEqualTo(ordersBefore);
         assertThat(count("order_items")).isEqualTo(itemsBefore);
@@ -161,7 +170,7 @@ class OrderServiceTest {
                 .isInstanceOf(InactiveCustomerException.class);
 
         assertThat(count("orders")).isEqualTo(ordersBefore);
-        assertThat(stockOf(PEN_BLACK)).isEqualTo(150);
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore);
     }
 
     @Test
@@ -171,7 +180,7 @@ class OrderServiceTest {
                 form(CUSTOMER_TEST_KOGYO, line(PEN_BLACK, 1), line(GARBAGE_BAGS, 1))))
                 .isInstanceOf(InactiveProductException.class);
 
-        assertThat(stockOf(PEN_BLACK)).isEqualTo(150);
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore);
     }
 
     // ---------- helpers ----------

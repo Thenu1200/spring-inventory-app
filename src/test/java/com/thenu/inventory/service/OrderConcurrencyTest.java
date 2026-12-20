@@ -39,9 +39,9 @@ import com.thenu.inventory.support.DatabaseSnapshot;
 class OrderConcurrencyTest {
 
     private static final int CUSTOMER_TEST_KOGYO = 2;
-    private static final int PEN_BLACK = 1;    // stock 150
-    private static final int ERASER = 4;       // stock 20
-    private static final int GREEN_TEA = 10;   // stock 3
+    private static final int PEN_BLACK = 1;      // plenty of stock
+    private static final int STICKY_NOTES = 9;   // plenty of stock
+    private static final int GREEN_TEA = 10;     // little stock
 
     @Autowired
     private OrderService orderService;
@@ -62,12 +62,15 @@ class OrderConcurrencyTest {
     }
 
     @Test
-    @DisplayName("在庫3の商品に10件同時に注文: 3件だけ成功し、在庫は0（売り越しなし）")
-    void tenOrdersForThreeInStock_exactlyThreeSucceed() throws Exception {
-        List<Outcome> outcomes = runAtTheSameTime(10,
+    @DisplayName("在庫N個の商品にN+7件同時に注文: N件だけ成功し、在庫は0（売り越しなし）")
+    void moreOrdersThanStock_exactlyStockSucceed() throws Exception {
+        int stock = stockOf(GREEN_TEA);     // 3 in the seed data
+        assertThat(stock).as("this test needs some 緑茶 in stock").isPositive();
+
+        List<Outcome> outcomes = runAtTheSameTime(stock + 7,
                 i -> form(line(GREEN_TEA, 1)));
 
-        assertThat(count(outcomes, Outcome.Kind.SUCCESS)).isEqualTo(3);
+        assertThat(count(outcomes, Outcome.Kind.SUCCESS)).isEqualTo(stock);
         assertThat(count(outcomes, Outcome.Kind.INSUFFICIENT_STOCK)).isEqualTo(7);
         assertThat(count(outcomes, Outcome.Kind.OTHER_ERROR)).isZero();
 
@@ -79,19 +82,22 @@ class OrderConcurrencyTest {
     @Test
     @DisplayName("同じ2商品を逆の行順で同時に注文してもデッドロックしない")
     void oppositeLineOrder_noDeadlock() throws Exception {
-        // Half the orders list ペン then 消しゴム, the other half 消しゴム then ペン.
+        // Half the orders list ペン then 付箋, the other half 付箋 then ペン.
         // Locked in line order, these would deadlock; locked in id order, they queue up.
-        // 20 orders x 1 消しゴム = exactly the 20 in stock, so every order should succeed.
+        // Both products have far more than 20 in stock, so every order should succeed.
+        int penBefore = stockOf(PEN_BLACK);
+        int notesBefore = stockOf(STICKY_NOTES);
+
         List<Outcome> outcomes = runAtTheSameTime(20,
                 i -> (i % 2 == 0)
-                        ? form(line(PEN_BLACK, 1), line(ERASER, 1))
-                        : form(line(ERASER, 1), line(PEN_BLACK, 1)));
+                        ? form(line(PEN_BLACK, 1), line(STICKY_NOTES, 1))
+                        : form(line(STICKY_NOTES, 1), line(PEN_BLACK, 1)));
 
         assertThat(outcomes).allSatisfy(o -> assertThat(o.kind())
                 .as("error: %s", o.error())
                 .isEqualTo(Outcome.Kind.SUCCESS));
-        assertThat(stockOf(PEN_BLACK)).isEqualTo(130);
-        assertThat(stockOf(ERASER)).isZero();
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore - 20);
+        assertThat(stockOf(STICKY_NOTES)).isEqualTo(notesBefore - 20);
         assertThat(DatabaseSnapshot.productsWhereStockDoesNotMatchHistory(jdbc)).isEmpty();
         assertOrderNumbersAreUnique(outcomes);
     }

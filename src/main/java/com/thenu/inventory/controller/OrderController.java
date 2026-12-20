@@ -7,23 +7,30 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.context.MessageSource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.thenu.inventory.entity.Order;
 import com.thenu.inventory.entity.Product;
+import com.thenu.inventory.entity.enums.OrderStatus;
 import com.thenu.inventory.exception.InactiveCustomerException;
 import com.thenu.inventory.exception.InactiveProductException;
 import com.thenu.inventory.exception.InsufficientStockException;
 import com.thenu.inventory.form.OrderForm;
 import com.thenu.inventory.form.OrderLineForm;
+import com.thenu.inventory.form.OrderSearchForm;
 import com.thenu.inventory.service.CustomerService;
 import com.thenu.inventory.service.OrderService;
 import com.thenu.inventory.service.ProductService;
@@ -31,6 +38,8 @@ import com.thenu.inventory.service.ProductService;
 @Controller
 @RequestMapping("/orders")
 public class OrderController {
+
+    private static final int PAGE_SIZE = 20;
 
     private final OrderService orderService;
     private final CustomerService customerService;
@@ -65,6 +74,45 @@ public class OrderController {
         return products.stream().collect(Collectors.groupingBy(
                 p -> p.getCategory().getName(), LinkedHashMap::new, Collectors.toList()));
     }
+
+    // ---------- 受注一覧 (order list) ----------
+
+    // GET /orders?status=RECEIVED&keyword=...&dateFrom=2026-12-01&dateTo=2026-12-20&page=1
+    // The filters bind to OrderSearchForm; page is 0-based, as Spring Data counts.
+    @GetMapping
+    public String list(@ModelAttribute("searchForm") OrderSearchForm searchForm,
+                       @RequestParam(defaultValue = "0") int page,
+                       Model model) {
+        Page<Order> orders = orderService.search(searchForm, PageRequest.of(Math.max(page, 0), PAGE_SIZE));
+        model.addAttribute("orders", orders);
+        model.addAttribute("statuses", OrderStatus.values());
+        model.addAttribute("pageLinkBase", pageLinkBase(searchForm));
+        return "orders/list";
+    }
+
+    // "/orders?status=RECEIVED&keyword=...&page=" : the paging links add the page number,
+    // so moving to page 2 keeps the search. Empty filters are left out of the URL.
+    private static String pageLinkBase(OrderSearchForm f) {
+        UriComponentsBuilder b = UriComponentsBuilder.fromPath("/orders");
+        if (f.getStatus() != null)   b.queryParam("status", f.getStatus().name());
+        if (f.getKeyword() != null)  b.queryParam("keyword", f.getKeyword());
+        if (f.getDateFrom() != null) b.queryParam("dateFrom", f.getDateFrom());
+        if (f.getDateTo() != null)   b.queryParam("dateTo", f.getDateTo());
+        b.queryParam("page", "");
+        return b.encode().build().toUriString();
+    }
+
+    // ---------- 受注詳細 (order detail) ----------
+
+    @GetMapping("/{id}")
+    public String detail(@PathVariable Integer id, Model model) {
+        Order order = orderService.findDetail(id);     // a bad id → OrderNotFoundException → 404
+        model.addAttribute("order", order);
+        model.addAttribute("tax", orderService.taxBreakdown(order));
+        return "orders/detail";
+    }
+
+    // ---------- 受注登録 (order entry) ----------
 
     @GetMapping("/new")
     public String newOrder(Model model) {
@@ -102,8 +150,8 @@ public class OrderController {
         }
 
         // PRG: redirect, so pressing F5 can't place the same order twice.
-        // 5-6 will redirect to the new order's detail page instead.
+        // The user lands on the new order's detail page to see what was created.
         redirectAttributes.addFlashAttribute("message", msg("order.message.placed", order.getOrderNumber()));
-        return "redirect:/orders/new";
+        return "redirect:/orders/" + order.getId();
     }
 }

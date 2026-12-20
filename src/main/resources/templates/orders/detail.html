@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from OrderController.detail):
+    order   : Order       with customer, items and each item's product already loaded (one query)
+    tax     : TaxResult   subtotal and tax per rate, recalculated from the items
+    message : String      (flash) after placing the order
+  The amounts shown as 小計 / 消費税 / 合計 are the STORED ones: the record of what was agreed.
+-->
+<head th:replace="~{fragments/layout :: head(#{order.detail.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('orders')}"></div>
+        <main class="app-main" style="max-width: 1000px">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0">
+                    <span th:text="#{order.detail.title}">受注詳細</span>
+                    <span class="ms-2 font-monospace" th:text="${order.orderNumber}">ORD-20261212-0001</span>
+                    <span class="fs-6 align-middle ms-2"
+                          th:insert="~{orders/fragments :: statusBadge(${order.status})}"></span>
+                </h1>
+                <a th:href="@{/orders}" class="btn btn-outline-secondary" th:text="#{order.button.backToList}">一覧へ戻る</a>
+            </div>
+
+            <div th:if="${message}" class="alert alert-success" th:text="${message}">受注を登録しました</div>
+
+            <!-- ===================== 受注情報 ===================== -->
+            <div class="card card-body bg-white mb-3">
+                <dl class="row mb-0">
+                    <dt class="col-sm-2" th:text="#{order.customer}">顧客</dt>
+                    <dd class="col-sm-4">
+                        <a th:href="@{/customers/{id}/edit(id=${order.customer.id})}"
+                           th:text="${order.customer.companyName}">株式会社サンプル商事</a>
+                        <small class="text-muted ms-1" th:text="${order.customer.customerCode}">C-00001</small>
+                    </dd>
+                    <dt class="col-sm-2" th:text="#{order.orderDate}">受注日</dt>
+                    <dd class="col-sm-4" th:text="${#temporals.format(order.orderDate, 'yyyy/MM/dd HH:mm')}">2026/12/12 10:00</dd>
+
+                    <dt class="col-sm-2" th:text="#{order.customerPoNumber}">客先注文番号</dt>
+                    <dd class="col-sm-4" th:text="${order.customerPoNumber} ?: '―'">PO-123</dd>
+                    <dt class="col-sm-2" th:text="#{order.requestedDeliveryDate}">希望納期</dt>
+                    <dd class="col-sm-4"
+                        th:text="${order.requestedDeliveryDate} ? ${#temporals.format(order.requestedDeliveryDate, 'yyyy/MM/dd（E）')} : '―'">2026/12/25（金）</dd>
+
+                    <!-- The address saved WITH the order: it stays correct even if the customer moves later -->
+                    <dt class="col-sm-2" th:text="#{order.shipTo}">配送先</dt>
+                    <dd class="col-sm-10 mb-0">
+                        <div th:text="'〒' + ${order.shipPostalCode} + ' ' + ${order.shipFullAddress}">〒100-0005 東京都千代田区丸の内1-1-1</div>
+                        <div th:if="${order.shipContactName}">
+                            <span th:text="#{order.shipContactName}">ご担当者</span>：
+                            <span th:text="${order.shipContactName} + ' ' + #{order.honorific}">山田 太郎 様</span>
+                        </div>
+                    </dd>
+                </dl>
+            </div>
+
+            <!-- ===================== 明細 ===================== -->
+            <table class="table table-bordered align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 3rem" th:text="#{order.line.no}">No.</th>
+                        <th th:text="#{order.line.product}">商品</th>
+                        <th style="width: 6rem" class="text-end" th:text="#{order.line.quantity}">数量</th>
+                        <th style="width: 8rem" class="text-end" th:text="#{order.line.unitPrice}">単価</th>
+                        <th style="width: 5rem" class="text-center" th:text="#{order.line.taxRate}">税率</th>
+                        <th style="width: 9rem" class="text-end" th:text="#{order.line.amount}">金額</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- unitPrice / taxRate: the values COPIED when the order was placed, not the product's current ones -->
+                    <tr th:each="item, stat : ${order.items}">
+                        <td class="text-muted" th:text="${stat.count}">1</td>
+                        <td>
+                            <span th:text="${item.product.name}">ボールペン（黒）0.5mm</span>
+                            <span th:if="${item.taxRate == 8}">※</span>
+                            <small class="text-muted ms-1" th:text="${item.product.sku}">STA-0001</small>
+                        </td>
+                        <td class="text-end" th:text="${#numbers.formatInteger(item.quantity, 1, 'COMMA')}">10</td>
+                        <td class="text-end" th:text="'¥' + ${#numbers.formatInteger(item.unitPrice, 1, 'COMMA')}">¥120</td>
+                        <td class="text-center" th:text="${item.taxRate} + '%'">10%</td>
+                        <td class="text-end" th:text="'¥' + ${#numbers.formatInteger(item.lineTotal, 1, 'COMMA')}">¥1,200</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- ===================== 合計 (invoice style: per tax rate, then the totals) ===================== -->
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="form-text" th:if="${tax.subtotalByRate.containsKey(8)}"
+                     th:text="#{order.reducedTaxNote}">※は軽減税率（8%）対象商品です</div>
+                <div th:unless="${tax.subtotalByRate.containsKey(8)}"></div>
+
+                <table class="table table-sm table-borderless w-auto text-end">
+                    <tr th:if="${tax.subtotalByRate.containsKey(10)}">
+                        <th th:text="#{order.taxRate.standard}">10%対象</th>
+                        <td th:text="'¥' + ${#numbers.formatInteger(tax.subtotalByRate[10], 1, 'COMMA')}">¥1,200</td>
+                        <td class="text-muted small">(<span th:text="#{order.taxAmount}">消費税</span>
+                            <span th:text="'¥' + ${#numbers.formatInteger(tax.taxByRate[10], 1, 'COMMA')}">¥120</span>)</td>
+                    </tr>
+                    <tr th:if="${tax.subtotalByRate.containsKey(8)}">
+                        <th th:text="#{order.taxRate.reduced}">8%対象（軽減税率）</th>
+                        <td th:text="'¥' + ${#numbers.formatInteger(tax.subtotalByRate[8], 1, 'COMMA')}">¥2,400</td>
+                        <td class="text-muted small">(<span th:text="#{order.taxAmount}">消費税</span>
+                            <span th:text="'¥' + ${#numbers.formatInteger(tax.taxByRate[8], 1, 'COMMA')}">¥192</span>)</td>
+                    </tr>
+                    <tr class="border-top">
+                        <th th:text="#{order.subtotal}">小計</th>
+                        <td th:text="'¥' + ${#numbers.formatInteger(order.subtotal, 1, 'COMMA')}">¥3,600</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <th th:text="#{order.taxAmount}">消費税</th>
+                        <td th:text="'¥' + ${#numbers.formatInteger(order.taxAmount, 1, 'COMMA')}">¥312</td>
+                        <td></td>
+                    </tr>
+                    <tr class="fs-5">
+                        <th th:text="#{order.total}">合計</th>
+                        <td class="fw-bold" th:text="'¥' + ${#numbers.formatInteger(order.total, 1, 'COMMA')}">¥3,912</td>
+                        <td></td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- 出荷 / キャンセル buttons: step 5-7 -->
+
+        </main>
+    </div>
+</body>
+</html>
