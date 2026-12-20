@@ -22,6 +22,7 @@ import com.thenu.inventory.exception.InactiveProductException;
 import com.thenu.inventory.exception.InsufficientStockException;
 import com.thenu.inventory.form.OrderForm;
 import com.thenu.inventory.form.OrderLineForm;
+import com.thenu.inventory.support.DatabaseSnapshot;
 
 /**
  * Integration test for OrderService against the real MySQL database (seed data from V2).
@@ -31,7 +32,7 @@ import com.thenu.inventory.form.OrderLineForm;
  * hiding the real commit/rollback behaviour this test exists to check.
  * Instead:
  *   - every check reads the database again with JdbcTemplate (fresh SQL, not cached Java objects)
- *   - @AfterEach deletes what the test created and restores the stock
+ *   - @AfterEach puts the database back (DatabaseSnapshot)
  */
 @SpringBootTest
 @DisplayName("OrderService 受注登録")
@@ -51,24 +52,16 @@ class OrderServiceTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    private int maxOrderIdBefore;
-    private int maxMovementIdBefore;
-    private List<Map<String, Object>> stockBefore;
+    private DatabaseSnapshot snapshot;
 
     @BeforeEach
     void rememberDatabaseState() {
-        maxOrderIdBefore = jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) FROM orders", Integer.class);
-        maxMovementIdBefore = jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) FROM stock_movements", Integer.class);
-        stockBefore = jdbc.queryForList("SELECT id, stock_quantity FROM products");
+        snapshot = DatabaseSnapshot.take(jdbc);
     }
 
     @AfterEach
     void restoreDatabaseState() {
-        jdbc.update("DELETE FROM stock_movements WHERE id > ?", maxMovementIdBefore);
-        jdbc.update("DELETE FROM orders WHERE id > ?", maxOrderIdBefore);   // order_items: ON DELETE CASCADE
-        for (Map<String, Object> row : stockBefore) {
-            jdbc.update("UPDATE products SET stock_quantity = ? WHERE id = ?", row.get("stock_quantity"), row.get("id"));
-        }
+        snapshot.restore();
     }
 
     // ---------- success ----------
@@ -117,7 +110,7 @@ class OrderServiceTest {
         assertThat(movements.get(1)).containsEntry("change_qty", -1);
 
         // Every product's stock still equals the sum of its movements (the check query from V2)
-        assertThat(productsWhereStockDoesNotMatchHistory()).isEmpty();
+        assertThat(DatabaseSnapshot.productsWhereStockDoesNotMatchHistory(jdbc)).isEmpty();
     }
 
     @Test
@@ -211,13 +204,4 @@ class OrderServiceTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
     }
 
-    private List<Map<String, Object>> productsWhereStockDoesNotMatchHistory() {
-        return jdbc.queryForList("""
-                SELECT p.id
-                FROM products p
-                LEFT JOIN stock_movements m ON m.product_id = p.id
-                GROUP BY p.id, p.stock_quantity
-                HAVING p.stock_quantity <> COALESCE(SUM(m.change_qty), 0)
-                """);
-    }
 }
