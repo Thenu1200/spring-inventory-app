@@ -1,6 +1,7 @@
 package com.thenu.inventory.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -154,6 +155,62 @@ public class OrderService {
         stockMovementRepository.saveAll(movements);
 
         return saved;
+    }
+
+    /**
+     * 出荷: 受付 → 出荷済. Only the status changes; the stock was taken out when the order was placed.
+     * Throws IllegalOrderStatusException if the order isn't 受付 (already shipped or cancelled).
+     */
+    @Transactional
+    public Order ship(Integer orderId) {
+        Order order = loadOrderForUpdate(orderId);
+        order.ship();                  // saved by dirty checking at commit
+        return order;
+    }
+
+    /**
+     * キャンセル: 受付 → キャンセル, and the stock goes back.
+     *
+     * Lock order: the order row first, then the products in ascending id order
+     * (the same product order as placeOrder, so the two can't deadlock each other).
+     *
+     * The history is append-only: the ORDER movements stay, and new CANCEL movements (+qty)
+     * are added, like a reversing entry (赤伝) in accounting. The amounts stay on the order
+     * as a record of what was agreed.
+     */
+    @Transactional
+    public Order cancel(Integer orderId) {
+        // 1. Lock the order; a second cancel of the same order waits here
+        Order order = loadOrderForUpdate(orderId);
+
+        // 2. Check and change the status BEFORE touching stock: if this throws, nothing has changed
+        order.cancel();
+
+        // 3. Lock the products (ascending id). getProduct().getId() reads the id from the lazy
+        //    proxy without a query; findByIdForUpdate then loads it with SELECT ... FOR UPDATE.
+        Map<Integer, Product> products = new HashMap<>();
+        order.getItems().stream()
+                .map(item -> item.getProduct().getId())
+                .sorted()
+                .forEach(id -> products.put(id, loadProductForOrder(id)));
+
+        // 4. Return the stock, one CANCEL movement (positive) per item.
+        //    No is_active check: a product discontinued since the order still gets its stock back.
+        List<StockMovement> movements = new ArrayList<>();
+        for (OrderItem item : order.getItems()) {
+            Product product = products.get(item.getProduct().getId());
+            product.increaseStock(item.getQuantity());
+            movements.add(new StockMovement(product, item.getQuantity(), MovementReason.CANCEL, order));
+        }
+        stockMovementRepository.saveAll(movements);
+
+        return order;
+    }
+
+    // The ONE place an order is loaded for a status change: with a row lock
+    private Order loadOrderForUpdate(Integer orderId) {
+        return orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
     // The ONE place products are loaded for an order: with a row lock (SELECT ... FOR UPDATE)

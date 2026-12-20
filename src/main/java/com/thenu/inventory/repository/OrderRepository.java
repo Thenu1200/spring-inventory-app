@@ -6,11 +6,14 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.thenu.inventory.entity.Order;
 import com.thenu.inventory.entity.enums.OrderStatus;
+
+import jakarta.persistence.LockModeType;
 
 // No OrderItemRepository: items are saved and deleted through Order (cascade = ALL).
 // Order numbers come from OrderNumberGenerator (the order_number_counters table).
@@ -71,4 +74,15 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
             WHERE o.id = :id
             """)
     Optional<Order> findDetailById(@Param("id") Integer id);
+
+    /**
+     * For 出荷 / キャンセル: the order row with a row lock (SELECT ... FOR UPDATE).
+     * A second request for the same order waits here until the first commits, then reads
+     * the NEW status. Without the lock, two cancels at once could both see 受付 and
+     * return the stock twice (二重キャンセル).
+     * The items are loaded afterwards (lazily, inside the same transaction).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Integer id);
 }

@@ -20,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.thenu.inventory.entity.Order;
+import com.thenu.inventory.exception.IllegalOrderStatusException;
 import com.thenu.inventory.exception.InsufficientStockException;
 import com.thenu.inventory.form.OrderForm;
 import com.thenu.inventory.form.OrderLineForm;
@@ -102,33 +103,89 @@ class OrderConcurrencyTest {
         assertOrderNumbersAreUnique(outcomes);
     }
 
+    @Test
+    @DisplayName("同じ受注を10人が同時にキャンセル: 1件だけ成功し、在庫は1回分だけ戻る（二重キャンセルなし）")
+    void sameOrderCancelledAtOnce_stockReturnedOnce() throws Exception {
+        int penBefore = stockOf(PEN_BLACK);
+        int notesBefore = stockOf(STICKY_NOTES);
+        Order order = orderService.placeOrder(form(line(PEN_BLACK, 10), line(STICKY_NOTES, 5)));
+
+        List<Outcome> outcomes = runTogether(10, i -> orderService.cancel(order.getId()));
+
+        assertThat(outcomes).noneSatisfy(o -> assertThat(o.kind()).isEqualTo(Outcome.Kind.OTHER_ERROR));
+        assertThat(count(outcomes, Outcome.Kind.SUCCESS)).isEqualTo(1);
+        assertThat(count(outcomes, Outcome.Kind.WRONG_STATUS)).isEqualTo(9);
+
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore);           // not penBefore + 90
+        assertThat(stockOf(STICKY_NOTES)).isEqualTo(notesBefore);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM stock_movements WHERE order_id = ? AND reason = 'CANCEL'",
+                Integer.class, order.getId())).isEqualTo(2);
+        assertThat(DatabaseSnapshot.productsWhereStockDoesNotMatchHistory(jdbc)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("キャンセルと新規受注が同じ商品で同時に走ってもデッドロックしない")
+    void cancelsAndNewOrdersTogether_noDeadlock() throws Exception {
+        int penBefore = stockOf(PEN_BLACK);
+        int notesBefore = stockOf(STICKY_NOTES);
+        List<Order> toCancel = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            toCancel.add(orderService.placeOrder(form(line(STICKY_NOTES, 1), line(PEN_BLACK, 1))));
+        }
+
+        // Even threads cancel one of the 10 orders; odd threads place a new order (the opposite line order)
+        List<Outcome> outcomes = runTogether(20, i -> (i % 2 == 0)
+                ? orderService.cancel(toCancel.get(i / 2).getId())
+                : orderService.placeOrder(form(line(PEN_BLACK, 1), line(STICKY_NOTES, 1))));
+
+        assertThat(outcomes).allSatisfy(o -> assertThat(o.kind())
+                .as("error: %s", o.error())
+                .isEqualTo(Outcome.Kind.SUCCESS));
+        // 10 cancelled (stock back) + 10 new orders still open → 10 of each taken out
+        assertThat(stockOf(PEN_BLACK)).isEqualTo(penBefore - 10);
+        assertThat(stockOf(STICKY_NOTES)).isEqualTo(notesBefore - 10);
+        assertThat(DatabaseSnapshot.productsWhereStockDoesNotMatchHistory(jdbc)).isEmpty();
+    }
+
     // ---------- running threads ----------
 
     private record Outcome(Kind kind, String orderNumber, Throwable error) {
-        enum Kind { SUCCESS, INSUFFICIENT_STOCK, OTHER_ERROR }
+        enum Kind { SUCCESS, INSUFFICIENT_STOCK, WRONG_STATUS, OTHER_ERROR }
     }
 
     private interface FormFactory {
         OrderForm create(int threadIndex);
     }
 
+    private interface OrderAction {
+        Order run(int threadIndex);
+    }
+
     // Starts `threads` threads, lets them all call placeOrder() at once, and collects what happened
     private List<Outcome> runAtTheSameTime(int threads, FormFactory forms) throws Exception {
+        return runTogether(threads, i -> orderService.placeOrder(forms.create(i)));
+    }
+
+    // Starts `threads` threads, lets them all run `action` at once (any service call), and collects what happened
+    private List<Outcome> runTogether(int threads, OrderAction action) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         try {
             List<Future<Outcome>> futures = new ArrayList<>();
             for (int i = 0; i < threads; i++) {
-                OrderForm form = forms.create(i);
+                int threadIndex = i;
                 Callable<Outcome> task = () -> {
                     ready.countDown();
                     start.await();                 // everyone waits at the start line
                     try {
-                        Order order = orderService.placeOrder(form);
+                        Order order = action.run(threadIndex);
                         return new Outcome(Outcome.Kind.SUCCESS, order.getOrderNumber(), null);
                     } catch (InsufficientStockException e) {
                         return new Outcome(Outcome.Kind.INSUFFICIENT_STOCK, null, e);
+                    } catch (IllegalOrderStatusException e) {
+                        return new Outcome(Outcome.Kind.WRONG_STATUS, null, e);
                     } catch (Exception e) {        // e.g. a deadlock or a duplicate order number
                         return new Outcome(Outcome.Kind.OTHER_ERROR, null, e);
                     }

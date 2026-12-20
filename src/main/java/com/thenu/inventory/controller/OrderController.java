@@ -25,6 +25,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.thenu.inventory.entity.Order;
 import com.thenu.inventory.entity.Product;
 import com.thenu.inventory.entity.enums.OrderStatus;
+import com.thenu.inventory.exception.IllegalOrderStatusException;
 import com.thenu.inventory.exception.InactiveCustomerException;
 import com.thenu.inventory.exception.InactiveProductException;
 import com.thenu.inventory.exception.InsufficientStockException;
@@ -110,6 +111,38 @@ public class OrderController {
         model.addAttribute("order", order);
         model.addAttribute("tax", orderService.taxBreakdown(order));
         return "orders/detail";
+    }
+
+    // ---------- 出荷 / キャンセル (status changes, buttons on the detail page) ----------
+    // POST, never GET: a GET must not change data (browsers prefetch links, crawlers follow them).
+    // Both redirect back to the detail page (PRG), with a success or an error message.
+
+    @PostMapping("/{id}/ship")
+    public String ship(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
+        try {
+            Order order = orderService.ship(id);
+            redirectAttributes.addFlashAttribute("message", msg("order.message.shipped", order.getOrderNumber()));
+        } catch (IllegalOrderStatusException e) {
+            redirectAttributes.addFlashAttribute("error", statusError(e));
+        }
+        return "redirect:/orders/" + id;
+    }
+
+    @PostMapping("/{id}/cancel")
+    public String cancel(@PathVariable Integer id, RedirectAttributes redirectAttributes) {
+        try {
+            Order order = orderService.cancel(id);
+            redirectAttributes.addFlashAttribute("message", msg("order.message.cancelled", order.getOrderNumber()));
+        } catch (IllegalOrderStatusException e) {
+            redirectAttributes.addFlashAttribute("error", statusError(e));
+        }
+        return "redirect:/orders/" + id;
+    }
+
+    // e.g. 受注番号ORD-20261220-0001は既に「出荷済」のため、この操作はできません
+    // (someone else changed it, or the page was old). Not a 500 error page: the user just sees the new status.
+    private String statusError(IllegalOrderStatusException e) {
+        return msg("order.error.statusChanged", e.getOrderNumber(), msg(e.getCurrentStatus().getMessageKey()));
     }
 
     // ---------- 受注登録 (order entry) ----------

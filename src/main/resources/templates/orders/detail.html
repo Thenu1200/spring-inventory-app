@@ -4,7 +4,8 @@
   Model (from OrderController.detail):
     order   : Order       with customer, items and each item's product already loaded (one query)
     tax     : TaxResult   subtotal and tax per rate, recalculated from the items
-    message : String      (flash) after placing the order
+    message : String      (flash) after placing, shipping or cancelling the order
+    error   : String      (flash) when shipping / cancelling was refused (status already changed)
   The amounts shown as 小計 / 消費税 / 合計 are the STORED ones: the record of what was agreed.
 -->
 <head th:replace="~{fragments/layout :: head(#{order.detail.title})}"></head>
@@ -25,6 +26,9 @@
             </div>
 
             <div th:if="${message}" class="alert alert-success" th:text="${message}">受注を登録しました</div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}">この操作はできません</div>
+            <div th:if="${order.status.name() == 'CANCELLED'}" class="alert alert-secondary"
+                 th:text="#{order.detail.cancelledNote}">この受注はキャンセル済みです。</div>
 
             <!-- ===================== 受注情報 ===================== -->
             <div class="card card-body bg-white mb-3">
@@ -122,7 +126,28 @@
                 </table>
             </div>
 
-            <!-- 出荷 / キャンセル buttons: step 5-7 -->
+            <!-- ===================== 出荷 / キャンセル =====================
+                 Shown only while the order is 受付 (Order.isShippable / isCancellable).
+                 Hiding them is for convenience; the real check is on the server (an old tab
+                 can still post). Each is its own small POST form: confirm first, then
+                 disable the button so a double click can't send it twice. -->
+            <div class="d-flex justify-content-end gap-2 mt-3"
+                 th:if="${order.shippable or order.cancellable}">
+                <form th:if="${order.cancellable}" method="post"
+                      th:action="@{/orders/{id}/cancel(id=${order.id})}"
+                      th:attr="data-confirm=#{order.confirm.cancel}"
+                      onsubmit="if (!confirm(this.dataset.confirm)) return false; this.querySelector('button').disabled = true; return true;">
+                    <button type="submit" class="btn btn-outline-danger"
+                            th:text="#{order.button.cancelOrder}">受注をキャンセルする</button>
+                </form>
+                <form th:if="${order.shippable}" method="post"
+                      th:action="@{/orders/{id}/ship(id=${order.id})}"
+                      th:attr="data-confirm=#{order.confirm.ship}"
+                      onsubmit="if (!confirm(this.dataset.confirm)) return false; this.querySelector('button').disabled = true; return true;">
+                    <button type="submit" class="btn btn-primary"
+                            th:text="#{order.button.ship}">出荷する</button>
+                </form>
+            </div>
 
         </main>
     </div>

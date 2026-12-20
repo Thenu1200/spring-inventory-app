@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.thenu.inventory.entity.enums.OrderStatus;
+import com.thenu.inventory.exception.IllegalOrderStatusException;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -130,6 +131,36 @@ public class Order {
         return (shipBuilding == null) ? address : address + " " + shipBuilding;
     }
 
+    // ---------- status changes (状態遷移, the rules are in OrderStatus.canMoveTo) ----------
+
+    // 出荷: status only. The stock was already taken out when the order was placed.
+    public void ship() {
+        moveTo(OrderStatus.SHIPPED);
+    }
+
+    // キャンセル: status only. Returning the stock needs locked products and stock movements,
+    // so OrderService.cancel() does that, after this check has passed.
+    public void cancel() {
+        moveTo(OrderStatus.CANCELLED);
+    }
+
+    // For the detail screen: show the 出荷 / キャンセル buttons only when they can work
+    public boolean isShippable() {
+        return status.canMoveTo(OrderStatus.SHIPPED);
+    }
+
+    public boolean isCancellable() {
+        return status.canMoveTo(OrderStatus.CANCELLED);
+    }
+
+    // The ONLY way the status changes: there is no setStatus()
+    private void moveTo(OrderStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new IllegalOrderStatusException(orderNumber, status, next);
+        }
+        this.status = next;
+    }
+
     // ---------- Getters and Setters ----------
 
     public Integer getId() {
@@ -160,7 +191,7 @@ public class Order {
         this.orderDate = orderDate;
     }
 
-    // Status changes (ship, cancel) come in step 5-7, with their own rules
+    // No setter: the status changes only through ship() / cancel()
     public OrderStatus getStatus() {
         return status;
     }
