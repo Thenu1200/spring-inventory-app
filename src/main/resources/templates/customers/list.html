@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from CustomerController):
+    customers : List<Customer>  the customers to show
+    keyword   : String          the search text, or null
+    message   : String          flash message after a redirect (optional)
+-->
+<head th:replace="~{fragments/layout :: head(#{customer.list.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('customers')}"></div>
+        <main class="app-main">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0" th:text="#{customer.list.title}">顧客一覧</h1>
+                <a th:href="@{/customers/new}" class="btn btn-primary" th:text="#{button.new}">新規登録</a>
+            </div>
+
+            <!-- Flash messages: shown only once, after a redirect -->
+            <div th:if="${message}" class="alert alert-success" th:text="${message}">登録しました</div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}">エラー</div>
+
+            <!-- Search: a GET form, so the search is part of the URL (/customers?keyword=...)
+                 and the result page can be bookmarked or reloaded -->
+            <form th:action="@{/customers}" method="get" class="d-flex gap-2 mb-3" style="max-width: 600px">
+                <input type="search" name="keyword" th:value="${keyword}" class="form-control"
+                       th:placeholder="#{customer.search.placeholder}" placeholder="会社名・フリガナ・顧客コードで検索">
+                <button type="submit" class="btn btn-outline-primary text-nowrap" th:text="#{button.search}">検索</button>
+                <a th:if="${keyword}" th:href="@{/customers}" class="btn btn-outline-secondary text-nowrap"
+                   th:text="#{customer.search.clear}">クリア</a>
+            </form>
+
+            <p class="text-muted small mb-2"
+               th:text="#{customer.list.count(${#lists.size(customers)})}">5件</p>
+
+            <table class="table table-bordered table-hover align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 110px" th:text="#{customer.customerCode}">顧客コード</th>
+                        <th th:text="#{customer.companyName}">会社名</th>
+                        <th th:text="#{customer.contactName}">担当者名</th>
+                        <th th:text="#{customer.address}">住所</th>
+                        <th th:text="#{customer.section.contactInfo}">連絡先</th>
+                        <th class="text-center" th:text="#{customer.status}">状態</th>
+                        <th style="width: 170px" th:text="#{label.actions}">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Inactive customers are greyed out -->
+                    <tr th:each="c : ${customers}" th:classappend="${!c.isActive} ? 'text-muted'">
+                        <td th:text="${c.customerCode}">C-00001</td>
+                        <td>
+                            <div th:text="${c.companyName}">株式会社サンプル商事</div>
+                            <small class="text-muted" th:text="${c.companyNameKana}">サンプルショウジ</small>
+                        </td>
+                        <td>
+                            <div th:text="${c.contactFullName}">山田 太郎</div>
+                            <small class="text-muted" th:text="${c.department}">総務部</small>
+                        </td>
+                        <!-- Japanese address order: 〒 postal code, then prefecture → city → street, building below -->
+                        <td>
+                            <div class="small text-muted" th:text="'〒' + ${c.postalCode}">〒100-0005</div>
+                            <div th:text="${c.prefecture} + ${c.city} + ${c.addressLine}">東京都千代田区丸の内1-1-1</div>
+                            <small th:if="${c.building}" class="text-muted" th:text="${c.building}">サンプルビル 5F</small>
+                        </td>
+                        <td>
+                            <div th:text="${c.phone}">03-1111-0001</div>
+                            <small><a th:href="'mailto:' + ${c.email}" th:text="${c.email}">yamada@example.com</a></small>
+                        </td>
+                        <td class="text-center">
+                            <span th:if="${c.isActive}" class="badge bg-success" th:text="#{customer.active}">有効</span>
+                            <span th:unless="${c.isActive}" class="badge bg-secondary" th:text="#{customer.inactive}">無効</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/customers/{id}/edit(id=${c.id})}"
+                                   class="btn btn-sm btn-outline-secondary" th:text="#{button.edit}">編集</a>
+
+                                <!-- No delete: customers with orders can't be deleted (ON DELETE RESTRICT),
+                                     so they are deactivated instead -->
+                                <form th:if="${c.isActive}" th:action="@{/customers/{id}/deactivate(id=${c.id})}" method="post"
+                                      th:attr="data-confirm=#{customer.confirm.deactivate}"
+                                      onsubmit="return confirm(this.dataset.confirm);">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            th:text="#{button.deactivate}">無効にする</button>
+                                </form>
+                                <form th:unless="${c.isActive}" th:action="@{/customers/{id}/activate(id=${c.id})}" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-success"
+                                            th:text="#{button.activate}">有効にする</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(customers)}">
+                        <td colspan="7" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </main>
+    </div>
+</body>
+</html>

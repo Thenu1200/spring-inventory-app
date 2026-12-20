@@ -62,7 +62,7 @@
 
                                 <!-- Changing data must be POST, so each button is its own small form -->
                                 <form th:if="${p.isActive}" th:action="@{/products/{id}/deactivate(id=${p.id})}" method="post"
-                                      th:attr="data-confirm=#{confirm.deactivate}"
+                                      th:attr="data-confirm=#{product.confirm.deactivate}"
                                       onsubmit="return confirm(this.dataset.confirm);">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"
                                             th:text="#{button.deactivate}">無効にする</button>

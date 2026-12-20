@@ -33,17 +33,6 @@ public class ProductService {
         return productRepository.findAllWithCategory();
     }
 
-    private void applyForm(Product product, ProductForm form) {
-        product.setName(form.getName());
-        product.setSku(form.getSku());
-        product.setUnitPrice(form.getUnitPrice());
-        product.setTaxRate(form.getTaxRate());
-        Category category = categoryService.findById(form.getCategoryId());
-        product.setCategory(category);
-        product.setReorderLevel(form.getReorderLevel());
-        product.setNameKana(form.getNameKana());
-    }
-
     @Transactional
     public Product create(ProductForm form) {
         if (productRepository.existsBySku(form.getSku())) {
@@ -78,5 +67,15 @@ public class ProductService {
         product.setIsActive(false);
     }
 
+     private void applyForm(Product product, ProductForm form) {
+        product.setName(form.getName());
+        product.setSku(form.getSku());
+        product.setUnitPrice(form.getUnitPrice());
+        product.setTaxRate(form.getTaxRate());
+        Category category = categoryService.findById(form.getCategoryId());
+        product.setCategory(category);
+        product.setReorderLevel(form.getReorderLevel());
+        product.setNameKana(form.getNameKana());
+    }
 
 }

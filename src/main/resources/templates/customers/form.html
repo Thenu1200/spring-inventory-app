@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from CustomerController):
+    customerForm : CustomerForm   the form being filled in
+    customerId   : Integer        only on the edit screen; decides 登録 or 更新
+    prefectures  : List<String>   CustomerForm.PREFECTURES, for the dropdown
+-->
+<head th:replace="~{fragments/layout :: head(${customerId} ? #{customer.edit.title} : #{customer.new.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('customers')}"></div>
+        <main class="app-main">
+
+            <h1 class="h4 mb-3"
+                th:text="${customerId} ? #{customer.edit.title} : #{customer.new.title}">顧客登録</h1>
+
+            <!-- novalidate: turn off the browser's own checks (type="email" etc.) so every error
+                 comes from the server, in the same Japanese wording and style -->
+            <form th:action="${customerId} ? @{/customers/{id}/edit(id=${customerId})} : @{/customers}"
+                  th:object="${customerForm}" method="post" novalidate
+                  class="card card-body bg-white" style="max-width: 800px">
+
+                <!-- ===================== 基本情報 (basic information) ===================== -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{customer.section.basic}">基本情報</h2>
+
+                <div class="row">
+                    <!-- 顧客コード -->
+                    <div class="col-md-4 mb-3">
+                        <label for="customerCode" class="form-label">
+                            <span th:text="#{customer.customerCode}">顧客コード</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{customerCode}" class="form-control" maxlength="20"
+                               placeholder="C-00001"
+                               th:classappend="${#fields.hasErrors('customerCode')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{customerCode}">エラーメッセージ</div>
+                    </div>
+
+                    <!-- 部署 -->
+                    <div class="col-md-8 mb-3">
+                        <label for="department" class="form-label">
+                            <span th:text="#{customer.department}">部署</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{department}" class="form-control" maxlength="100"
+                               placeholder="購買部"
+                               th:classappend="${#fields.hasErrors('department')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{department}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <!-- 会社名 -->
+                <div class="mb-3">
+                    <label for="companyName" class="form-label">
+                        <span th:text="#{customer.companyName}">会社名</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="text" th:field="*{companyName}" class="form-control" maxlength="100"
+                           placeholder="株式会社サンプル商事" autocomplete="organization"
+                           th:classappend="${#fields.hasErrors('companyName')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{companyName}">エラーメッセージ</div>
+                </div>
+
+                <!-- 会社名フリガナ: the reading leaves out 株式会社 etc., so sorting works -->
+                <div class="mb-4">
+                    <label for="companyNameKana" class="form-label">
+                        <span th:text="#{customer.companyNameKana}">会社名フリガナ</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="text" th:field="*{companyNameKana}" class="form-control" maxlength="200"
+                           placeholder="サンプルショウジ"
+                           th:classappend="${#fields.hasErrors('companyNameKana')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{companyNameKana}">エラーメッセージ</div>
+                    <div class="form-text" th:text="#{customer.companyNameKana.hint}">
+                        「株式会社」などの法人格を除いて入力してください
+                    </div>
+                </div>
+
+                <!-- ===================== 担当者 (contact person) ===================== -->
+                <!-- Japanese form layout: 姓 and 名 side by side, then セイ and メイ on the next row -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{customer.section.contact}">担当者</h2>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="contactLastName" class="form-label">
+                            <span th:text="#{customer.contactLastName}">姓</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{contactLastName}" class="form-control" maxlength="50"
+                               placeholder="山田" autocomplete="family-name"
+                               th:classappend="${#fields.hasErrors('contactLastName')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{contactLastName}">エラーメッセージ</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="contactFirstName" class="form-label">
+                            <span th:text="#{customer.contactFirstName}">名</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{contactFirstName}" class="form-control" maxlength="50"
+                               placeholder="太郎" autocomplete="given-name"
+                               th:classappend="${#fields.hasErrors('contactFirstName')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{contactFirstName}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <div class="row mb-2">
+                    <div class="col-md-6 mb-3">
+                        <label for="contactLastNameKana" class="form-label">
+                            <span th:text="#{customer.contactLastNameKana}">セイ</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{contactLastNameKana}" class="form-control" maxlength="50"
+                               placeholder="ヤマダ"
+                               th:classappend="${#fields.hasErrors('contactLastNameKana')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{contactLastNameKana}">エラーメッセージ</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="contactFirstNameKana" class="form-label">
+                            <span th:text="#{customer.contactFirstNameKana}">メイ</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="text" th:field="*{contactFirstNameKana}" class="form-control" maxlength="50"
+                               placeholder="タロウ"
+                               th:classappend="${#fields.hasErrors('contactFirstNameKana')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{contactFirstNameKana}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <!-- ===================== 住所 (address) ===================== -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{customer.section.address}">住所</h2>
+
+                <div class="row">
+                    <!-- 郵便番号: "1234567" and full-width digits are accepted; CustomerForm adds the hyphen -->
+                    <div class="col-md-4 mb-3">
+                        <label for="postalCode" class="form-label">
+                            <span th:text="#{customer.postalCode}">郵便番号</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <div class="input-group has-validation">
+                            <span class="input-group-text">〒</span>
+                            <input type="text" th:field="*{postalCode}" class="form-control" maxlength="8"
+                                   placeholder="123-4567" autocomplete="postal-code" inputmode="numeric"
+                                   th:classappend="${#fields.hasErrors('postalCode')} ? 'is-invalid'">
+                            <div class="invalid-feedback" th:errors="*{postalCode}">エラーメッセージ</div>
+                        </div>
+                    </div>
+
+                    <!-- 都道府県: the 47 prefectures in north-to-south order.
+                         Two possible errors: empty (prefecture) or not in the list (prefectureValid,
+                         from the @AssertTrue isPrefectureValid() method in CustomerForm) -->
+                    <div class="col-md-4 mb-3"
+                         th:with="prefectureError=${#fields.hasErrors('prefecture') or #fields.hasErrors('prefectureValid')}">
+                        <label for="prefecture" class="form-label">
+                            <span th:text="#{customer.prefecture}">都道府県</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <select th:field="*{prefecture}" class="form-select" autocomplete="address-level1"
+                                th:classappend="${prefectureError} ? 'is-invalid'">
+                            <option value="" th:text="#{label.select}">選択してください</option>
+                            <option th:each="p : ${prefectures}" th:value="${p}" th:text="${p}">東京都</option>
+                        </select>
+                        <div class="invalid-feedback" th:errors="*{prefecture}">エラーメッセージ</div>
+                        <div class="invalid-feedback" th:errors="*{prefectureValid}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <!-- 市区町村 -->
+                <div class="mb-3">
+                    <label for="city" class="form-label">
+                        <span th:text="#{customer.city}">市区町村</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="text" th:field="*{city}" class="form-control" maxlength="100"
+                           placeholder="千代田区" autocomplete="address-level2"
+                           th:classappend="${#fields.hasErrors('city')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{city}">エラーメッセージ</div>
+                </div>
+
+                <!-- 番地 -->
+                <div class="mb-3">
+                    <label for="addressLine" class="form-label">
+                        <span th:text="#{customer.addressLine}">番地</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="text" th:field="*{addressLine}" class="form-control" maxlength="200"
+                           placeholder="丸の内1-1-1" autocomplete="address-line1"
+                           th:classappend="${#fields.hasErrors('addressLine')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{addressLine}">エラーメッセージ</div>
+                </div>
+
+                <!-- 建物名: the only optional field -->
+                <div class="mb-4">
+                    <label for="building" class="form-label">
+                        <span th:text="#{customer.building}">建物名</span>
+                        <span class="badge bg-secondary ms-1" th:text="#{label.optional}">任意</span>
+                    </label>
+                    <input type="text" th:field="*{building}" class="form-control" maxlength="100"
+                           placeholder="サンプルビル 5F" autocomplete="address-line2"
+                           th:classappend="${#fields.hasErrors('building')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{building}">エラーメッセージ</div>
+                </div>
+
+                <!-- ===================== 連絡先 (phone and email) ===================== -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{customer.section.contactInfo}">連絡先</h2>
+
+                <div class="row">
+                    <div class="col-md-5 mb-3">
+                        <label for="phone" class="form-label">
+                            <span th:text="#{customer.phone}">電話番号</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="tel" th:field="*{phone}" class="form-control" maxlength="20"
+                               placeholder="03-1234-5678" autocomplete="tel"
+                               th:classappend="${#fields.hasErrors('phone')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{phone}">エラーメッセージ</div>
+                    </div>
+                    <div class="col-md-7 mb-4">
+                        <label for="email" class="form-label">
+                            <span th:text="#{customer.email}">メールアドレス</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <input type="email" th:field="*{email}" class="form-control" maxlength="255"
+                               placeholder="yamada@example.com" autocomplete="email"
+                               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{email}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"
+                            th:text="${customerId} ? #{button.update} : #{button.register}">登録</button>
+                    <a th:href="@{/customers}" class="btn btn-outline-secondary" th:text="#{button.back}">戻る</a>
+                </div>
+            </form>
+
+        </main>
+    </div>
+</body>
+</html>

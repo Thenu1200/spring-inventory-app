@@ -4,6 +4,7 @@ package com.thenu.inventory.form;
 import java.text.Normalizer;
 
 import com.thenu.inventory.entity.Product;
+import com.thenu.inventory.validation.Katakana;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -24,7 +25,7 @@ public class ProductForm {
 
     @NotBlank(message = "{product.nameKana.required}")
     @Size(max = 200, message = "{product.nameKana.size}")
-    @Pattern(regexp = "^[ァ-ヶー　 ]*$", message = "{product.nameKana.pattern}")
+    @Katakana
     private String nameKana;
 
     @NotNull(message = "{product.category.required}")
