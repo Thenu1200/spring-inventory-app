@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{product.list.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('products')}"></div>
+        <main class="app-main">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0" th:text="#{product.list.title}">商品一覧</h1>
+                <a th:href="@{/products/new}" class="btn btn-primary" th:text="#{button.new}">新規登録</a>
+            </div>
+
+            <!-- Flash messages: shown only once, after a redirect -->
+            <div th:if="${message}" class="alert alert-success" th:text="${message}">登録しました</div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}">エラー</div>
+
+            <table class="table table-bordered table-hover align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th th:text="#{product.sku}">商品コード</th>
+                        <th th:text="#{product.name}">商品名</th>
+                        <th th:text="#{product.category}">カテゴリ</th>
+                        <th class="text-end" th:text="#{product.unitPrice}">単価</th>
+                        <th class="text-center" th:text="#{product.taxRate}">税率</th>
+                        <th class="text-end" th:text="#{product.stockQuantity}">在庫数</th>
+                        <th class="text-end" th:text="#{product.reorderLevel}">発注点</th>
+                        <th class="text-center" th:text="#{product.status}">状態</th>
+                        <th style="width: 170px" th:text="#{label.actions}">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Inactive products are greyed out -->
+                    <tr th:each="p : ${products}" th:classappend="${!p.isActive} ? 'text-muted'">
+                        <td th:text="${p.sku}">STA-0001</td>
+                        <td>
+                            <div th:text="${p.name}">ボールペン 黒</div>
+                            <small class="text-muted" th:text="${p.nameKana}">ボールペン クロ</small>
+                        </td>
+                        <!-- Safe because findAllWithCategory() uses JOIN FETCH -->
+                        <td th:text="${p.category.name}">文房具</td>
+                        <!-- 1200 → 1,200円 -->
+                        <td class="text-end" th:text="${#numbers.formatInteger(p.unitPrice, 1, 'COMMA')} + '円'">120円</td>
+                        <td class="text-center" th:text="${p.taxRate} + '%'">10%</td>
+                        <!-- Red when stock is at or below the reorder level -->
+                        <td class="text-end"
+                            th:classappend="${p.stockQuantity <= p.reorderLevel} ? 'text-danger fw-bold'">
+                            <span th:text="${#numbers.formatInteger(p.stockQuantity, 1, 'COMMA')}">50</span>
+                            <span th:if="${p.stockQuantity <= p.reorderLevel}"
+                                  class="badge bg-danger ms-1" th:text="#{product.stock.low}">要発注</span>
+                        </td>
+                        <td class="text-end" th:text="${#numbers.formatInteger(p.reorderLevel, 1, 'COMMA')}">20</td>
+                        <td class="text-center">
+                            <span th:if="${p.isActive}" class="badge bg-success" th:text="#{product.active}">有効</span>
+                            <span th:unless="${p.isActive}" class="badge bg-secondary" th:text="#{product.inactive}">無効</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/products/{id}/edit(id=${p.id})}"
+                                   class="btn btn-sm btn-outline-secondary" th:text="#{button.edit}">編集</a>
+
+                                <!-- Changing data must be POST, so each button is its own small form -->
+                                <form th:if="${p.isActive}" th:action="@{/products/{id}/deactivate(id=${p.id})}" method="post"
+                                      th:attr="data-confirm=#{confirm.deactivate}"
+                                      onsubmit="return confirm(this.dataset.confirm);">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            th:text="#{button.deactivate}">無効にする</button>
+                                </form>
+                                <form th:unless="${p.isActive}" th:action="@{/products/{id}/activate(id=${p.id})}" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-success"
+                                            th:text="#{button.activate}">有効にする</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(products)}">
+                        <td colspan="9" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </main>
+    </div>
+</body>
+</html>

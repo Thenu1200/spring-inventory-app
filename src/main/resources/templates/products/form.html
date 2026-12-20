@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${productId} ? #{product.edit.title} : #{product.new.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('products')}"></div>
+        <main class="app-main">
+
+            <h1 class="h4 mb-3"
+                th:text="${productId} ? #{product.edit.title} : #{product.new.title}">商品登録</h1>
+
+            <!-- productId is only in the model on the edit screen -->
+            <form th:action="${productId} ? @{/products/{id}/edit(id=${productId})} : @{/products}"
+                  th:object="${productForm}" method="post" class="card card-body bg-white"
+                  style="max-width: 700px">
+
+                <!-- Errors that belong to no single field, e.g. @AssertTrue isTaxRateValid() -->
+                <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">エラー</div>
+                </div>
+
+                <!-- 商品コード -->
+                <div class="mb-3">
+                    <label for="sku" class="form-label">
+                        <span th:text="#{product.sku}">商品コード</span>
+                        <span class="badge bg-danger ms-1">必須</span>
+                    </label>
+                    <input type="text" th:field="*{sku}" class="form-control" maxlength="30"
+                           placeholder="STA-0001"
+                           th:classappend="${#fields.hasErrors('sku')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{sku}">エラーメッセージ</div>
+                </div>
+
+                <!-- 商品名 -->
+                <div class="mb-3">
+                    <label for="name" class="form-label">
+                        <span th:text="#{product.name}">商品名</span>
+                        <span class="badge bg-danger ms-1">必須</span>
+                    </label>
+                    <input type="text" th:field="*{name}" class="form-control" maxlength="100"
+                           th:classappend="${#fields.hasErrors('name')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{name}">エラーメッセージ</div>
+                </div>
+
+                <!-- フリガナ -->
+                <div class="mb-3">
+                    <label for="nameKana" class="form-label">
+                        <span th:text="#{product.nameKana}">フリガナ</span>
+                        <span class="badge bg-danger ms-1">必須</span>
+                    </label>
+                    <input type="text" th:field="*{nameKana}" class="form-control" maxlength="200"
+                           placeholder="ボールペン クロ"
+                           th:classappend="${#fields.hasErrors('nameKana')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{nameKana}">エラーメッセージ</div>
+                </div>
+
+                <!-- カテゴリ: value = id, text = name; th:field pre-selects it on edit -->
+                <div class="mb-3">
+                    <label for="categoryId" class="form-label">
+                        <span th:text="#{product.category}">カテゴリ</span>
+                        <span class="badge bg-danger ms-1">必須</span>
+                    </label>
+                    <select th:field="*{categoryId}" class="form-select"
+                            th:classappend="${#fields.hasErrors('categoryId')} ? 'is-invalid'">
+                        <option value="" th:text="#{label.select}">選択してください</option>
+                        <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}">文房具</option>
+                    </select>
+                    <div class="invalid-feedback" th:errors="*{categoryId}">エラーメッセージ</div>
+                </div>
+
+                <div class="row">
+                    <!-- 単価 -->
+                    <div class="col-md-6 mb-3">
+                        <label for="unitPrice" class="form-label">
+                            <span th:text="#{product.unitPrice}">単価</span>
+                            <span class="badge bg-danger ms-1">必須</span>
+                        </label>
+                        <div class="input-group has-validation">
+                            <input type="number" th:field="*{unitPrice}" class="form-control text-end" min="0"
+                                   th:classappend="${#fields.hasErrors('unitPrice')} ? 'is-invalid'">
+                            <span class="input-group-text">円</span>
+                            <div class="invalid-feedback" th:errors="*{unitPrice}">エラーメッセージ</div>
+                        </div>
+                    </div>
+
+                    <!-- 発注点 -->
+                    <div class="col-md-6 mb-3">
+                        <label for="reorderLevel" class="form-label">
+                            <span th:text="#{product.reorderLevel}">発注点</span>
+                            <span class="badge bg-danger ms-1">必須</span>
+                        </label>
+                        <input type="number" th:field="*{reorderLevel}" class="form-control text-end" min="0"
+                               th:classappend="${#fields.hasErrors('reorderLevel')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{reorderLevel}">エラーメッセージ</div>
+                    </div>
+                </div>
+
+                <!-- 税率: th:field checks the radio whose value matches taxRate -->
+                <div class="mb-3">
+                    <div class="form-label">
+                        <span th:text="#{product.taxRate}">税率</span>
+                        <span class="badge bg-danger ms-1">必須</span>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" th:field="*{taxRate}" value="10">
+                        <label class="form-check-label" th:for="${#ids.prev('taxRate')}"
+                               th:text="#{product.taxRate.standard}">10%（標準税率）</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" th:field="*{taxRate}" value="8">
+                        <label class="form-check-label" th:for="${#ids.prev('taxRate')}"
+                               th:text="#{product.taxRate.reduced}">8%（軽減税率）</label>
+                    </div>
+                    <div class="text-danger small" th:errors="*{taxRate}">エラーメッセージ</div>
+                </div>
+
+                <!-- 在庫数 is not editable here: only stock movements change it -->
+                <p class="text-muted small" th:text="#{product.stock.note}">
+                    在庫数は在庫管理画面から変更してください
+                </p>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"
+                            th:text="${productId} ? #{button.update} : #{button.register}">登録</button>
+                    <a th:href="@{/products}" class="btn btn-outline-secondary" th:text="#{button.back}">戻る</a>
+                </div>
+            </form>
+
+        </main>
+    </div>
+</body>
+</html>
