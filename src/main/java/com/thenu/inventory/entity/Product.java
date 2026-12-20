@@ -2,6 +2,8 @@ package com.thenu.inventory.entity;
 
 import java.time.LocalDateTime;
 
+import com.thenu.inventory.exception.InsufficientStockException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -108,6 +110,27 @@ public class Product {
 
     public Integer getStockQuantity() {
         return stockQuantity;
+    }
+
+    // There is deliberately no setStockQuantity(): stock only changes through these
+    // methods, so the rule "stock can't go negative" lives in one place.
+    // The CHECK constraint chk_products_stock is the database-level backup.
+    // Every call should be paired with a StockMovement record (done in the service layer).
+    public void decreaseStock(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("quantity must be positive: " + quantity);
+        }
+        if (quantity > stockQuantity) {
+            throw new InsufficientStockException(sku, name, stockQuantity, quantity);
+        }
+        stockQuantity -= quantity;
+    }
+
+    public void increaseStock(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("quantity must be positive: " + quantity);
+        }
+        stockQuantity += quantity;
     }
 
     public Integer getReorderLevel() {
