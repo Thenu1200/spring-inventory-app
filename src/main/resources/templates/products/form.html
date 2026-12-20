@@ -15,7 +15,8 @@
                   th:object="${productForm}" method="post" class="card card-body bg-white"
                   style="max-width: 700px">
 
-                <!-- Errors that belong to no single field, e.g. @AssertTrue isTaxRateValid() -->
+                <!-- Errors that belong to no single field, e.g. a class-level constraint.
+                     (@AssertTrue methods are NOT global errors: see the 税率 section) -->
                 <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
                     <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">エラー</div>
                 </div>
@@ -113,6 +114,9 @@
                                th:text="#{product.taxRate.reduced}">8%（軽減税率）</label>
                     </div>
                     <div class="text-danger small" th:errors="*{taxRate}">エラーメッセージ</div>
+                    <!-- @AssertTrue isTaxRateValid() reports its error on the property "taxRateValid"
+                         (the method name without "is"), not on taxRate and not as a global error -->
+                    <div class="text-danger small" th:errors="*{taxRateValid}">エラーメッセージ</div>
                 </div>
 
                 <!-- 在庫数 is not editable here: only stock movements change it -->
