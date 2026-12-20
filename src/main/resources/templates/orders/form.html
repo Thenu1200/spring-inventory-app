@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from OrderController):
+    orderForm     : OrderForm                   the form; lines is a List<OrderLineForm>
+    customers     : List<Customer>              active customers only
+    productGroups : Map<String, List<Product>>  category name → active products, for <optgroup>
+    today         : LocalDate                   lower limit for 希望納期
+    message       : String (flash)              after a successful order
+
+  List binding: each row's fields are named lines[0].productId, lines[0].quantity, ...
+  __${stat.index}__ is PREPROCESSING: Thymeleaf works out the index first, so th:field
+  receives the finished path "lines[2].productId".
+-->
+<head th:replace="~{fragments/layout :: head(#{order.new.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('orderNew')}"></div>
+        <main class="app-main">
+
+            <h1 class="h4 mb-3" th:text="#{order.new.title}">受注登録</h1>
+
+            <div th:if="${message}" class="alert alert-success" th:text="${message}">受注を登録しました</div>
+
+            <form id="order-form" th:action="@{/orders}" th:object="${orderForm}" method="post" novalidate
+                  class="card card-body bg-white" style="max-width: 1000px">
+
+                <!-- Errors that belong to no single field: from the service (在庫不足 etc.) -->
+                <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">在庫が不足しています</div>
+                </div>
+
+                <!-- ===================== 受注情報 (order header) ===================== -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{order.section.header}">受注情報</h2>
+
+                <div class="row">
+                    <!-- 顧客 -->
+                    <div class="col-md-6 mb-3">
+                        <label for="customerId" class="form-label">
+                            <span th:text="#{order.customer}">顧客</span>
+                            <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                        </label>
+                        <select th:field="*{customerId}" class="form-select"
+                                th:classappend="${#fields.hasErrors('customerId')} ? 'is-invalid'">
+                            <option value="" th:text="#{label.select}">選択してください</option>
+                            <!-- data-address: shown under the select as the shipping address (JavaScript) -->
+                            <option th:each="c : ${customers}" th:value="${c.id}"
+                                    th:data-address="|〒${c.postalCode} ${c.prefecture}${c.city}${c.addressLine}${c.building != null ? ' ' + c.building : ''}|"
+                                    th:text="|${c.customerCode} ${c.companyName}|">C-00001 株式会社サンプル商事</option>
+                        </select>
+                        <div class="invalid-feedback" th:errors="*{customerId}">顧客を選択してください</div>
+                    </div>
+
+                    <!-- 客先注文番号 -->
+                    <div class="col-md-3 mb-3">
+                        <label for="customerPoNumber" class="form-label">
+                            <span th:text="#{order.customerPoNumber}">客先注文番号</span>
+                            <span class="badge bg-secondary ms-1" th:text="#{label.optional}">任意</span>
+                        </label>
+                        <input type="text" th:field="*{customerPoNumber}" class="form-control" maxlength="50"
+                               placeholder="PO-123"
+                               th:classappend="${#fields.hasErrors('customerPoNumber')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{customerPoNumber}">エラー</div>
+                        <div class="form-text" th:text="#{order.customerPoNumber.hint}">お客様の発注書に記載された番号</div>
+                    </div>
+
+                    <!-- 希望納期: type="date" sends 2026-12-25; @DateTimeFormat reads it -->
+                    <div class="col-md-3 mb-3">
+                        <label for="requestedDeliveryDate" class="form-label">
+                            <span th:text="#{order.requestedDeliveryDate}">希望納期</span>
+                            <span class="badge bg-secondary ms-1" th:text="#{label.optional}">任意</span>
+                        </label>
+                        <input type="date" th:field="*{requestedDeliveryDate}" class="form-control"
+                               th:min="${today}"
+                               th:classappend="${#fields.hasErrors('requestedDeliveryDate')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{requestedDeliveryDate}">エラー</div>
+                    </div>
+                </div>
+
+                <!-- 配送先 preview (filled in by JavaScript from the customer's data-address) -->
+                <div class="mb-4 small">
+                    <span class="fw-bold me-2" th:text="#{order.shipTo}">配送先</span>
+                    <span id="ship-to" class="text-muted">―</span>
+                    <div class="form-text" th:text="#{order.shipTo.hint}">顧客の登録住所に配送します</div>
+                </div>
+
+                <!-- ===================== 明細 (order lines) ===================== -->
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3" th:text="#{order.section.lines}">明細</h2>
+
+                <!-- @AssertTrue errors on the whole form: field names anyLineFilled / noDuplicateProducts -->
+                <div class="alert alert-danger py-2" th:if="${#fields.hasErrors('anyLineFilled')}"
+                     th:errors="*{anyLineFilled}">商品を1件以上入力してください</div>
+                <div class="alert alert-danger py-2" th:if="${#fields.hasErrors('noDuplicateProducts')}"
+                     th:errors="*{noDuplicateProducts}">同じ商品が複数の行に入力されています</div>
+
+                <table class="table table-sm align-middle" id="order-lines">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 3rem" th:text="#{order.line.no}">No.</th>
+                            <th th:text="#{order.line.product}">商品</th>
+                            <th style="width: 6.5rem" th:text="#{order.line.quantity}">数量</th>
+                            <th style="width: 7rem" class="text-end" th:text="#{order.line.unitPrice}">単価</th>
+                            <th style="width: 8rem" class="text-end" th:text="#{order.line.amount}">金額</th>
+                            <th style="width: 5rem"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="line, stat : *{lines}" class="order-line">
+                            <td class="text-muted line-no" th:text="${stat.count}">1</td>
+                            <td>
+                                <select th:field="*{lines[__${stat.index}__].productId}"
+                                        class="form-select form-select-sm product-select">
+                                    <option value="" th:text="#{label.select}">選択してください</option>
+                                    <optgroup th:each="group : ${productGroups}" th:label="${group.key}">
+                                        <!-- data-price / data-tax-rate: only for the preview total in JavaScript.
+                                             The server never receives amounts; TaxCalculator recalculates. -->
+                                        <option th:each="p : ${group.value}" th:value="${p.id}"
+                                                th:data-price="${p.unitPrice}" th:data-tax-rate="${p.taxRate}"
+                                                th:text="|${p.name}${p.taxRate == 8 ? ' ※' : ''}（#{order.line.stock}${p.stockQuantity}）|">
+                                            ボールペン 黒（在庫150）
+                                        </option>
+                                    </optgroup>
+                                </select>
+                            </td>
+                            <td>
+                                <!-- Two possible errors: @Min/@Max on quantity, and
+                                     @AssertTrue isQuantityGivenForProduct (a product with no quantity) -->
+                                <input type="number" th:field="*{lines[__${stat.index}__].quantity}"
+                                       class="form-control form-control-sm text-end quantity-input" min="1" max="99999"
+                                       th:classappend="${#fields.hasErrors('lines[__${stat.index}__].quantity')
+                                                        or #fields.hasErrors('lines[__${stat.index}__].quantityGivenForProduct')} ? 'is-invalid'">
+                                <div class="invalid-feedback" th:errors="*{lines[__${stat.index}__].quantity}">エラー</div>
+                                <div class="invalid-feedback" th:errors="*{lines[__${stat.index}__].quantityGivenForProduct}">エラー</div>
+                            </td>
+                            <td class="text-end unit-price"></td>
+                            <td class="text-end line-amount"></td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-clear-line"
+                                        th:text="#{order.line.clear}">クリア</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <button type="button" id="add-line" class="btn btn-sm btn-outline-primary"
+                                th:text="#{order.line.add}">＋ 行を追加</button>
+                        <div class="form-text" th:text="#{order.reducedTaxNote}">※は軽減税率（8%）対象商品です</div>
+                    </div>
+
+                    <!-- Totals: a PREVIEW calculated in the browser (same rule as TaxCalculator) -->
+                    <table class="table table-sm table-borderless w-auto mb-0 text-end">
+                        <tr>
+                            <th th:text="#{order.taxRate.standard}">10%対象</th>
+                            <td id="subtotal-10">¥0</td>
+                            <td class="text-muted small">(<span th:text="#{order.taxAmount}">消費税</span> <span id="tax-10">¥0</span>)</td>
+                        </tr>
+                        <tr>
+                            <th th:text="#{order.taxRate.reduced}">8%対象（軽減税率）</th>
+                            <td id="subtotal-8">¥0</td>
+                            <td class="text-muted small">(<span th:text="#{order.taxAmount}">消費税</span> <span id="tax-8">¥0</span>)</td>
+                        </tr>
+                        <tr class="border-top">
+                            <th th:text="#{order.subtotal}">小計</th>
+                            <td id="subtotal">¥0</td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <th th:text="#{order.taxAmount}">消費税</th>
+                            <td id="tax">¥0</td>
+                            <td></td>
+                        </tr>
+                        <tr class="fs-5">
+                            <th th:text="#{order.total}">合計</th>
+                            <td id="total" class="fw-bold">¥0</td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="form-text" th:text="#{order.totals.note}">金額は目安です</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a th:href="@{/}" class="btn btn-outline-secondary" th:text="#{button.cancel}">キャンセル</a>
+                    <!-- data-placing-text: shown while the order is being sent (double-submit prevention) -->
+                    <button type="submit" id="place-order" class="btn btn-primary"
+                            th:data-placing-text="#{order.button.placing}"
+                            th:text="#{order.button.place}">受注を登録する</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script th:src="@{/js/order-form.js}"></script>
+</body>
+</html>

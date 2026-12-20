@@ -24,6 +24,10 @@
 
                 <li class="menu-heading" th:text="#{menu.section.business}">業務</li>
                 <li class="nav-item">
+                    <a class="nav-link" th:classappend="${active == 'orderNew'} ? 'active'"
+                    th:href="@{/orders/new}" th:text="#{menu.orders.new}">受注登録</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" th:classappend="${active == 'orders'} ? 'active'"
                     th:href="@{/orders}" th:text="#{menu.orders}">受注管理</a>
                 </li>

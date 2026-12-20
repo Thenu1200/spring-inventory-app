@@ -7,8 +7,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.format.annotation.DateTimeFormat;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -31,6 +34,9 @@ public class OrderForm {
     @Size(max = 50, message = "{order.customerPoNumber.size}")
     private String customerPoNumber;
 
+    // <input type="date"> sends 2026-12-25 (ISO format); @DateTimeFormat tells Spring how to read it
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    @FutureOrPresent(message = "{order.requestedDeliveryDate.past}")
     private LocalDate requestedDeliveryDate;
 
     // An empty form for the screen: DEFAULT_LINE_COUNT blank rows

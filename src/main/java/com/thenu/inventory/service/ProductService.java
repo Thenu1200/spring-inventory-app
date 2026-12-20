@@ -33,6 +33,10 @@ public class ProductService {
         return productRepository.findAllWithCategory();
     }
 
+    public List<Product> findActiveWithCategory() {
+        return productRepository.findActiveWithCategory();
+    }
+
     @Transactional
     public Product create(ProductForm form) {
         if (productRepository.existsBySku(form.getSku())) {

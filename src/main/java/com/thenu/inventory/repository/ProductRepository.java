@@ -16,6 +16,10 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
     @Query("SELECT p FROM Product p JOIN FETCH p.category ORDER BY p.id")
     List<Product> findAllWithCategory();
 
+    // For the order screen: only products that can be sold, grouped by category, in kana order
+    @Query("SELECT p FROM Product p JOIN FETCH p.category c WHERE p.isActive = true ORDER BY c.id, p.nameKana")
+    List<Product> findActiveWithCategory();
+
     boolean existsBySku(String sku); // for create
 
     boolean existsBySkuAndIdNot(String sku, Integer id); // for update
