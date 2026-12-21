@@ -1,12 +1,96 @@
 <!DOCTYPE html>
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  ダッシュボード. Model (from HomeController.index):
+    dashboard : Dashboard   the KPI figures, all read in one transaction (DashboardService.load)
+  Every card links to the list behind its number, using the filters of 受注一覧 and 在庫一覧.
+-->
 <head th:replace="~{fragments/layout :: head(#{menu.dashboard})}"></head>
 <body>
     <div th:replace="~{fragments/layout :: header}"></div>
     <div class="d-flex">
         <div th:replace="~{fragments/layout :: sidebar('dashboard')}"></div>
-        <main class="app-main">
-            <h1 th:text="#{menu.dashboard}">ダッシュボード</h1>
+        <main class="app-main" th:with="d=${dashboard}">
+
+            <div class="d-flex justify-content-between align-items-baseline mb-3">
+                <h1 class="h4 mb-0" th:text="#{menu.dashboard}">ダッシュボード</h1>
+                <span class="text-muted" id="dashboard-date"
+                      th:text="${#temporals.format(d.today, 'yyyy年M月d日（E）')}">2026年12月21日（月）</span>
+            </div>
+
+            <!-- ===================== KPI cards ===================== -->
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+
+                <!-- 本日の受注 -->
+                <div class="col">
+                    <div class="card h-100 position-relative">
+                        <div class="card-body">
+                            <div class="text-muted small" th:text="#{dashboard.today}">本日の受注</div>
+                            <div class="fs-3 fw-bold" id="kpi-today-count"
+                                 th:text="#{dashboard.count(${d.todayOrders.count})}">2件</div>
+                            <div class="text-muted" id="kpi-today-amount"
+                                 th:text="'¥' + ${#numbers.formatInteger(d.todayOrders.amount, 1, 'COMMA')} + #{dashboard.excludingTax}">¥12,340（税抜）</div>
+                            <a class="stretched-link"
+                               th:href="@{/orders(dateFrom=${d.today}, dateTo=${d.today})}"
+                               th:aria-label="#{dashboard.today}"></a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 今月の受注金額 -->
+                <div class="col">
+                    <div class="card h-100 position-relative">
+                        <div class="card-body">
+                            <div class="text-muted small" th:text="#{dashboard.month}">今月の受注金額（税抜）</div>
+                            <div class="fs-3 fw-bold" id="kpi-month-amount"
+                                 th:text="'¥' + ${#numbers.formatInteger(d.monthOrders.amount, 1, 'COMMA')}">¥72,860</div>
+                            <div class="text-muted" id="kpi-month-count"
+                                 th:text="#{dashboard.month.count(${d.monthOrders.count})}">4件（キャンセル除く）</div>
+                            <a class="stretched-link"
+                               th:href="@{/orders(dateFrom=${d.monthStart()}, dateTo=${d.monthEnd()})}"
+                               th:aria-label="#{dashboard.month}"></a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 出荷待ち (red border when something is overdue) -->
+                <div class="col">
+                    <div class="card h-100 position-relative" th:classappend="${d.overdue > 0} ? 'border-danger'">
+                        <div class="card-body">
+                            <div class="text-muted small" th:text="#{dashboard.awaiting}">出荷待ち</div>
+                            <div class="fs-3 fw-bold" id="kpi-awaiting"
+                                 th:text="#{dashboard.count(${d.awaitingShipment})}">3件</div>
+                            <div id="kpi-overdue" th:if="${d.overdue > 0}" class="text-danger fw-bold"
+                                 th:text="#{dashboard.awaiting.overdue(${d.overdue})}">うち納期遅れ 1件</div>
+                            <div th:unless="${d.overdue > 0}" class="text-muted"
+                                 th:text="#{dashboard.awaiting.noOverdue}">納期遅れなし</div>
+                            <a class="stretched-link" th:href="@{/orders(status='RECEIVED')}"
+                               th:aria-label="#{dashboard.awaiting}"></a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 在庫アラート (the same figures as the top of 在庫一覧) -->
+                <div class="col">
+                    <div class="card h-100 position-relative"
+                         th:classappend="${d.stock.needsReorder() > 0} ? 'border-warning'">
+                        <div class="card-body">
+                            <div class="text-muted small" th:text="#{dashboard.stockAlert}">在庫アラート</div>
+                            <div id="kpi-stock-out" class="fs-5"
+                                 th:classappend="${d.stock.outOfStock > 0} ? 'text-danger fw-bold'"
+                                 th:text="#{dashboard.stock.out(${d.stock.outOfStock})}">在庫切れ 0件</div>
+                            <div id="kpi-stock-low" class="fs-5"
+                                 th:classappend="${d.stock.low > 0} ? 'text-warning-emphasis fw-bold'"
+                                 th:text="#{dashboard.stock.low(${d.stock.low})}">要発注 3件</div>
+                            <a class="stretched-link" th:href="@{/stock(lowOnly=true)}"
+                               th:aria-label="#{dashboard.stockAlert}"></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="form-text" th:text="#{dashboard.note}">受注金額は税抜、キャンセルを除きます。</p>
+
         </main>
     </div>
 </body>

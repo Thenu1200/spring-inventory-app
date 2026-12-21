@@ -1,5 +1,6 @@
 package com.thenu.inventory.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.thenu.inventory.entity.Order;
 import com.thenu.inventory.entity.enums.OrderStatus;
+import com.thenu.inventory.service.OrderStats;
 
 import jakarta.persistence.LockModeType;
 
@@ -85,4 +87,32 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") Integer id);
+
+    // ---------- ダッシュボード (dashboard): each query returns ONE row, counted by the database ----------
+
+    /**
+     * Orders placed in [from, before) and their 受注金額（税抜）, cancelled orders excluded.
+     * Half-open range, like the order list: "today" = [today 00:00, tomorrow 00:00), so an order
+     * at 23:59:59 counts and one at midnight belongs to the next day.
+     * COALESCE(..., 0L): SUM over no rows is NULL; 0L keeps the type Long for the record.
+     */
+    @Query("""
+            SELECT new com.thenu.inventory.service.OrderStats(COUNT(o), COALESCE(SUM(o.subtotal), 0L))
+            FROM Order o
+            WHERE o.status <> com.thenu.inventory.entity.enums.OrderStatus.CANCELLED
+              AND o.orderDate >= :from
+              AND o.orderDate < :before
+            """)
+    OrderStats statsBetween(@Param("from") LocalDateTime from, @Param("before") LocalDateTime before);
+
+    // 出荷待ち: derived from the method name → SELECT COUNT(*) ... WHERE status = ?
+    long countByStatus(OrderStatus status);
+
+    // 納期遅れ: still 受付, and the requested delivery date has passed (orders without one never are)
+    @Query("""
+            SELECT COUNT(o) FROM Order o
+            WHERE o.status = com.thenu.inventory.entity.enums.OrderStatus.RECEIVED
+              AND o.requestedDeliveryDate < :today
+            """)
+    long countOverdue(@Param("today") LocalDate today);
 }
