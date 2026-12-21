@@ -79,23 +79,8 @@
                 </tbody>
             </table>
 
-            <!-- Paging: page numbers are 0-based in the URL, shown 1-based -->
-            <nav th:if="${orders.totalPages > 1}">
-                <ul class="pagination">
-                    <li class="page-item" th:classappend="${orders.first} ? 'disabled'">
-                        <a class="page-link" th:href="@{${pageLinkBase + (orders.number - 1)}}"
-                           th:text="#{order.pager.previous}">前へ</a>
-                    </li>
-                    <li class="page-item" th:each="i : ${#numbers.sequence(0, orders.totalPages - 1)}"
-                        th:classappend="${i == orders.number} ? 'active'">
-                        <a class="page-link" th:href="@{${pageLinkBase + i}}" th:text="${i + 1}">1</a>
-                    </li>
-                    <li class="page-item" th:classappend="${orders.last} ? 'disabled'">
-                        <a class="page-link" th:href="@{${pageLinkBase + (orders.number + 1)}}"
-                           th:text="#{order.pager.next}">次へ</a>
-                    </li>
-                </ul>
-            </nav>
+            <!-- Paging: the shared fragment (also used by 在庫一覧) -->
+            <nav th:replace="~{fragments/pager :: pager(${orders}, ${pageLinkBase})}"></nav>
 
         </main>
     </div>

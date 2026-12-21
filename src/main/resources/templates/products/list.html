@@ -43,11 +43,11 @@
                         <!-- 1200 → 1,200円 -->
                         <td class="text-end" th:text="${#numbers.formatInteger(p.unitPrice, 1, 'COMMA')} + '円'">120円</td>
                         <td class="text-center" th:text="${p.taxRate} + '%'">10%</td>
-                        <!-- Red when stock is at or below the reorder level -->
+                        <!-- Red when stock is at or below the reorder level (the rule lives in Product.getStockLevel) -->
                         <td class="text-end"
-                            th:classappend="${p.stockQuantity <= p.reorderLevel} ? 'text-danger fw-bold'">
+                            th:classappend="${p.stockLevel.needsReorder()} ? 'text-danger fw-bold'">
                             <span th:text="${#numbers.formatInteger(p.stockQuantity, 1, 'COMMA')}">50</span>
-                            <span th:if="${p.stockQuantity <= p.reorderLevel}"
+                            <span th:if="${p.stockLevel.needsReorder()}"
                                   class="badge bg-danger ms-1" th:text="#{product.stock.low}">要発注</span>
                         </td>
                         <td class="text-end" th:text="${#numbers.formatInteger(p.reorderLevel, 1, 'COMMA')}">20</td>

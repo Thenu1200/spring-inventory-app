@@ -2,6 +2,7 @@ package com.thenu.inventory.entity;
 
 import java.time.LocalDateTime;
 
+import com.thenu.inventory.entity.enums.StockLevel;
 import com.thenu.inventory.exception.InsufficientStockException;
 
 import jakarta.persistence.Column;
@@ -131,6 +132,19 @@ public class Product {
             throw new IllegalArgumentException("quantity must be positive: " + quantity);
         }
         stockQuantity += quantity;
+    }
+
+    // 在庫状態. THE rule for 在庫切れ / 要発注 / 適正; screens and the dashboard all ask here.
+    // The same rule is written once more in SQL (ProductRepository.searchStock / stockSummary),
+    // because the database has to filter and sort by it; StockListTest checks that the two agree.
+    public StockLevel getStockLevel() {
+        if (stockQuantity == 0) {
+            return StockLevel.OUT;
+        }
+        if (stockQuantity <= reorderLevel) {      // AT the reorder point already means "order now"
+            return StockLevel.LOW;
+        }
+        return StockLevel.OK;
     }
 
     public Integer getReorderLevel() {

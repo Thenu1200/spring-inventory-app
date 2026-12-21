@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from StockController.list):
+    searchForm   : StockSearchForm   the filters, as given in the URL
+    products     : Page<Product>     one page of active products, most urgent first; category already loaded
+    summary      : StockSummary      在庫切れ / 要発注 counts over ALL active products
+    categories   : List<Category>    for the category dropdown
+    pageLinkBase : String            "/stock?...&page=", the paging links add the page number
+-->
+<head th:replace="~{fragments/layout :: head(#{stock.list.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('stock')}"></div>
+        <main class="app-main" style="max-width: 1100px">
+
+            <h1 class="h4 mb-3" th:text="#{stock.list.title}">在庫一覧</h1>
+
+            <!-- ===================== 在庫状況 (summary) ===================== -->
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <div class="card border-danger" style="min-width: 10rem">
+                    <div class="card-body py-2">
+                        <div class="small text-danger" th:text="#{stock.level.out}">在庫切れ</div>
+                        <div class="fs-4 fw-bold" id="summary-out"
+                             th:text="#{stock.summary.count(${summary.outOfStock})}">2件</div>
+                    </div>
+                </div>
+                <div class="card border-warning" style="min-width: 10rem">
+                    <div class="card-body py-2">
+                        <div class="small text-warning-emphasis" th:text="#{stock.level.low}">要発注</div>
+                        <div class="fs-4 fw-bold" id="summary-low"
+                             th:text="#{stock.summary.count(${summary.low})}">3件</div>
+                    </div>
+                </div>
+                <div>
+                    <a th:if="${summary.needsReorder() > 0 and !searchForm.lowOnly}"
+                       th:href="@{/stock(lowOnly=true)}" class="btn btn-sm btn-outline-danger"
+                       th:text="#{stock.summary.showLow}">要発注の商品を表示</a>
+                    <div class="form-text" th:text="#{stock.summary.note}">有効な商品のみ</div>
+                </div>
+            </div>
+
+            <!-- ===================== 検索 (GET: the filters are in the URL) ===================== -->
+            <form th:action="@{/stock}" th:object="${searchForm}" method="get"
+                  class="row g-2 align-items-center mb-3">
+                <div class="col-md-3">
+                    <select th:field="*{categoryId}" class="form-select">
+                        <option value="" th:text="#{stock.search.category.all}">すべてのカテゴリ</option>
+                        <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}">文房具</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="search" th:field="*{keyword}" class="form-control"
+                           th:placeholder="#{stock.search.keyword.placeholder}">
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check">
+                        <input type="checkbox" th:field="*{lowOnly}" class="form-check-input">
+                        <label class="form-check-label" th:for="${#ids.prev('lowOnly')}"
+                               th:text="#{stock.search.lowOnly}">要発注のみ</label>
+                    </div>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-primary text-nowrap" th:text="#{button.search}">検索</button>
+                    <a th:unless="${searchForm.empty}" th:href="@{/stock}" class="btn btn-outline-secondary text-nowrap"
+                       th:text="#{stock.search.clear}">クリア</a>
+                </div>
+            </form>
+
+            <p class="text-muted small mb-2" th:text="#{stock.list.count(${products.totalElements})}">全16件</p>
+
+            <!-- ===================== 一覧 (most urgent first) ===================== -->
+            <table class="table table-bordered align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 100px" class="text-center" th:text="#{stock.level}">状態</th>
+                        <th style="width: 120px" th:text="#{product.sku}">商品コード</th>
+                        <th th:text="#{product.name}">商品名</th>
+                        <th style="width: 140px" th:text="#{product.category}">カテゴリ</th>
+                        <th style="width: 110px" class="text-end" th:text="#{stock.quantity}">現在庫</th>
+                        <th style="width: 110px" class="text-end" th:text="#{product.reorderLevel}">発注点</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- p.category.name needs no extra query (JOIN FETCH). p.stockLevel = Product.getStockLevel() -->
+                    <tr th:each="p : ${products}"
+                        th:classappend="${p.stockLevel.name() == 'OUT'} ? 'table-danger'
+                                      : (${p.stockLevel.name() == 'LOW'} ? 'table-warning' : '')">
+                        <td class="text-center">
+                            <span th:replace="~{stock/fragments :: levelBadge(${p.stockLevel})}">要発注</span>
+                        </td>
+                        <td class="font-monospace" th:text="${p.sku}">STA-0001</td>
+                        <td>
+                            <div th:text="${p.name}">ボールペン（黒）0.5mm</div>
+                            <small class="text-muted" th:text="${p.nameKana}">ボールペンクロ</small>
+                        </td>
+                        <td th:text="${p.category.name}">文房具</td>
+                        <td class="text-end fw-bold" th:text="${#numbers.formatInteger(p.stockQuantity, 1, 'COMMA')}">150</td>
+                        <td class="text-end text-muted" th:text="${#numbers.formatInteger(p.reorderLevel, 1, 'COMMA')}">50</td>
+                    </tr>
+                    <tr th:if="${products.empty}">
+                        <td colspan="6" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <nav th:replace="~{fragments/pager :: pager(${products}, ${pageLinkBase})}"></nav>
+
+        </main>
+    </div>
+</body>
+</html>

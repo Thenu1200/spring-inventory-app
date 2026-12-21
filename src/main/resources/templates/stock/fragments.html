@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 在庫状態のバッジ (StockLevel): 在庫切れ = red, 要発注 = yellow, 適正 = grey -->
+<span th:fragment="levelBadge(level)" class="badge"
+      th:classappend="${level.name() == 'OUT'} ? 'text-bg-danger'
+                    : (${level.name() == 'LOW'} ? 'text-bg-warning' : 'text-bg-light border')"
+      th:text="#{${level.messageKey}}">要発注</span>
+</body>
+</html>

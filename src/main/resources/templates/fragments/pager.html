@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  Paging links, shared by every paged list (受注一覧, 在庫一覧, ...).
+    page : Page<?>   the current page (Spring Data)
+    base : String    the URL up to "page=", e.g. "/stock?lowOnly=true&page=", built by the controller
+                     so the search filters survive a page change
+  Page numbers are 0-based in the URL and shown 1-based. Nothing is shown for a single page.
+-->
+<nav th:fragment="pager(page, base)" th:if="${page.totalPages > 1}">
+    <ul class="pagination">
+        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+            <a class="page-link" th:href="@{${base + (page.number - 1)}}" th:text="#{pager.previous}">前へ</a>
+        </li>
+        <li class="page-item" th:each="i : ${#numbers.sequence(0, page.totalPages - 1)}"
+            th:classappend="${i == page.number} ? 'active'">
+            <a class="page-link" th:href="@{${base + i}}" th:text="${i + 1}">1</a>
+        </li>
+        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+            <a class="page-link" th:href="@{${base + (page.number + 1)}}" th:text="#{pager.next}">次へ</a>
+        </li>
+    </ul>
+</nav>
+</body>
+</html>
