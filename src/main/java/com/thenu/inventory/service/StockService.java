@@ -10,14 +10,16 @@ import com.thenu.inventory.entity.StockMovement;
 import com.thenu.inventory.entity.enums.MovementReason;
 import com.thenu.inventory.exception.InactiveProductException;
 import com.thenu.inventory.exception.ProductNotFoundException;
+import com.thenu.inventory.exception.StockChangedException;
+import com.thenu.inventory.form.AdjustForm;
 import com.thenu.inventory.form.ReceiveForm;
 import com.thenu.inventory.form.StockSearchForm;
 import com.thenu.inventory.repository.ProductRepository;
 import com.thenu.inventory.repository.StockMovementRepository;
 
 /**
- * 在庫管理 (stock management): the stock list, 入荷 (receiving); 棚卸調整 (stock-count
- * adjustment) and the movement history come in the next steps.
+ * 在庫管理 (stock management): the stock list, 入荷 (receiving), 棚卸調整 (stock-count
+ * adjustment); the movement history comes in the next step.
  *
  * Kept apart from ProductService on purpose: ProductService edits the product MASTER
  * (name, price...) and never touches stock; this service is the only place that changes
@@ -81,6 +83,38 @@ public class StockService {
         product.increaseStock(form.getQuantity());     // saved by dirty checking at commit
         stockMovementRepository.save(
                 new StockMovement(product, form.getQuantity(), MovementReason.PURCHASE, form.getNote()));
+
+        return new StockChange(product.getSku(), product.getName(), before, product.getStockQuantity());
+    }
+
+    /**
+     * 棚卸調整: set the stock to the counted quantity, recorded as an ADJUST movement (+/- difference)
+     * with the reason in the note.
+     *
+     * 1. Lock the product (the same pattern as everywhere else)
+     * 2. Stale-screen check: the stock must still be what the screen showed (form.expectedStock).
+     *    Under the lock, nothing can change it between this check and the save.
+     * 3. adjustStockTo() works out the difference. 0 = the books were right: nothing is saved
+     *    (and the CHECK constraint change_qty <> 0 would refuse a 0 movement anyway).
+     *
+     * Inactive (廃番) products CAN be adjusted: the goods physically exist, and this is how
+     * goods that arrive for a discontinued product get recorded (入荷 refuses them).
+     */
+    @Transactional
+    public StockChange adjust(Integer productId, AdjustForm form) {
+        Product product = productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+
+        int before = product.getStockQuantity();
+        if (before != form.getExpectedStock()) {
+            throw new StockChangedException(product.getSku(), form.getExpectedStock(), before);
+        }
+
+        int difference = product.adjustStockTo(form.getCountedQuantity());
+        if (difference != 0) {
+            stockMovementRepository.save(
+                    new StockMovement(product, difference, MovementReason.ADJUST, form.getNote()));
+        }
 
         return new StockChange(product.getSku(), product.getName(), before, product.getStockQuantity());
     }

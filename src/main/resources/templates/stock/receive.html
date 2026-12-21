@@ -14,23 +14,8 @@
 
             <h1 class="h4 mb-3" th:text="#{stock.receive.title}">入荷登録</h1>
 
-            <!-- ===================== 対象商品 ===================== -->
-            <div class="card card-body bg-white mb-3">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="fs-5" th:text="${product.name}">消しゴム</div>
-                        <small class="text-muted font-monospace" th:text="${product.sku}">STA-0004</small>
-                    </div>
-                    <span th:replace="~{stock/fragments :: levelBadge(${product.stockLevel})}">要発注</span>
-                </div>
-                <dl class="row mb-0 mt-2">
-                    <dt class="col-4" th:text="#{stock.quantity}">現在庫</dt>
-                    <dd class="col-8 mb-1 fw-bold" id="current-stock"
-                        th:text="${#numbers.formatInteger(product.stockQuantity, 1, 'COMMA')}">20</dd>
-                    <dt class="col-4" th:text="#{product.reorderLevel}">発注点</dt>
-                    <dd class="col-8 mb-0" th:text="${#numbers.formatInteger(product.reorderLevel, 1, 'COMMA')}">30</dd>
-                </dl>
-            </div>
+            <!-- ===================== 対象商品 (shared with 棚卸調整) ===================== -->
+            <div th:replace="~{stock/fragments :: productCard(${product}, ${product.stockQuantity})}"></div>
 
             <!-- ===================== 入荷内容 ===================== -->
             <form th:action="@{/stock/{id}/receive(id=${product.id})}" th:object="${receiveForm}" method="post"

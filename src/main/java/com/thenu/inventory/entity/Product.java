@@ -134,6 +134,18 @@ public class Product {
         stockQuantity += quantity;
     }
 
+    // 棚卸調整: set the stock to the COUNTED quantity and return the difference
+    // (counted - before: negative when items are missing, positive when more were found).
+    // 0 means the books were right; the caller records a movement only for a non-zero difference.
+    public int adjustStockTo(int counted) {
+        if (counted < 0) {
+            throw new IllegalArgumentException("counted quantity can't be negative: " + counted);
+        }
+        int difference = counted - stockQuantity;
+        stockQuantity = counted;
+        return difference;
+    }
+
     // 在庫状態. THE rule for 在庫切れ / 要発注 / 適正; screens and the dashboard all ask here.
     // The same rule is written once more in SQL (ProductRepository.searchStock / stockSummary),
     // because the database has to filter and sort by it; StockListTest checks that the two agree.

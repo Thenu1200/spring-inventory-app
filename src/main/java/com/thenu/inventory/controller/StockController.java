@@ -18,6 +18,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.thenu.inventory.entity.Product;
 import com.thenu.inventory.exception.InactiveProductException;
+import com.thenu.inventory.exception.StockChangedException;
+import com.thenu.inventory.form.AdjustForm;
 import com.thenu.inventory.form.ReceiveForm;
 import com.thenu.inventory.form.StockSearchForm;
 import com.thenu.inventory.service.CategoryService;
@@ -113,5 +115,90 @@ public class StockController {
 
     private String inactiveMessage(String productName, String sku) {
         return msg("stock.receive.error.inactive", productName, sku);
+    }
+
+    // ---------- 棚卸調整 (stock-count adjustment): 入力 → 確認 → 完了 ----------
+    //
+    //   GET  /stock/{id}/adjust                 ① 入力: shows the book stock, asks for the count and reason
+    //   POST /stock/{id}/adjust/confirm         ② 確認: validates, shows the difference, saves NOTHING
+    //   POST /stock/{id}/adjust   (back)        「修正する」: back to ① with the values kept
+    //   POST /stock/{id}/adjust                 ③ 確定: saves, then PRG to 在庫一覧 (完了 = the message)
+
+    @GetMapping("/{productId}/adjust")
+    public String adjustForm(@PathVariable Integer productId, Model model) {
+        Product product = stockService.findProduct(productId);     // unknown id → 404
+        AdjustForm form = new AdjustForm();
+        form.setExpectedStock(product.getStockQuantity());          // remembered in a hidden field
+        model.addAttribute("adjustForm", form);
+        model.addAttribute("product", product);
+        return "stock/adjust";
+    }
+
+    @PostMapping("/{productId}/adjust/confirm")
+    public String adjustConfirm(@PathVariable Integer productId,
+                                @Validated @ModelAttribute("adjustForm") AdjustForm form,
+                                BindingResult result,
+                                Model model) {
+        Product product = stockService.findProduct(productId);
+        model.addAttribute("product", product);
+        if (result.hasErrors()) {
+            return "stock/adjust";
+        }
+        // Check here too, so nobody confirms a difference that is already wrong.
+        // (The real check is in the service, under the lock, at 確定.)
+        if (!product.getStockQuantity().equals(form.getExpectedStock())) {
+            return staleScreen(form, result, form.getExpectedStock(), product.getStockQuantity());
+        }
+        return "stock/adjust-confirm";
+    }
+
+    // 「修正する」 on the confirm screen: the button has name="back", so this mapping wins
+    @PostMapping(value = "/{productId}/adjust", params = "back")
+    public String adjustBack(@PathVariable Integer productId,
+                             @ModelAttribute("adjustForm") AdjustForm form,
+                             Model model) {
+        model.addAttribute("product", stockService.findProduct(productId));
+        return "stock/adjust";
+    }
+
+    @PostMapping("/{productId}/adjust")
+    public String adjust(@PathVariable Integer productId,
+                         @Validated @ModelAttribute("adjustForm") AdjustForm form,
+                         BindingResult result,
+                         Model model,
+                         RedirectAttributes redirectAttributes) {
+        // Validated again: on the confirm screen the values were hidden fields, which can be edited
+        if (result.hasErrors()) {
+            model.addAttribute("product", stockService.findProduct(productId));
+            return "stock/adjust";
+        }
+
+        StockChange change;
+        try {
+            change = stockService.adjust(productId, form);
+        } catch (StockChangedException e) {
+            model.addAttribute("product", stockService.findProduct(productId));
+            return staleScreen(form, result, e.getExpected(), e.getActual());
+        }
+
+        String message = (change.change() == 0)
+                ? msg("stock.adjust.message.noDifference", change.productName(), change.sku())
+                : msg("stock.adjust.message.done", change.productName(), change.sku(),
+                      change.before(), change.after(), signed(change.change()));
+        redirectAttributes.addFlashAttribute("message", message);
+        return "redirect:/stock";
+    }
+
+    // Back to ① with an error, and the hidden expectedStock updated to the CURRENT stock:
+    // the screen now shows the new number, and the user decides whether their count still holds.
+    private String staleScreen(AdjustForm form, BindingResult result, int shown, int current) {
+        result.reject("stock.adjust.error.changed", new Object[]{shown, current}, null);
+        form.setExpectedStock(current);
+        return "stock/adjust";
+    }
+
+    // +2 / -2 (a difference always shows its sign)
+    private static String signed(int n) {
+        return (n > 0) ? "+" + n : String.valueOf(n);
     }
 }

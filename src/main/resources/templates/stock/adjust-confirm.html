@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  ② 確認 (from StockController.adjustConfirm). Nothing has been saved yet.
+    product    : Product      the product
+    adjustForm : AdjustForm   the validated input; sent again as hidden fields
+-->
+<head th:replace="~{fragments/layout :: head(#{stock.adjust.confirm.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('stock')}"></div>
+        <main class="app-main" style="max-width: 700px">
+
+            <h1 class="h4 mb-1" th:text="#{stock.adjust.confirm.title}">棚卸調整（確認）</h1>
+            <p class="text-muted small mb-3" th:utext="#{stock.adjust.steps.confirm}">① 入力 → ② 確認 → ③ 完了</p>
+
+            <div class="alert alert-info" th:text="#{stock.adjust.confirm.lead}">以下の内容で在庫を調整します。</div>
+
+            <form th:action="@{/stock/{id}/adjust(id=${product.id})}" th:object="${adjustForm}" method="post"
+                  class="card card-body bg-white"
+                  onsubmit="if (event.submitter && event.submitter.name !== 'back') { event.submitter.disabled = true; } return true;">
+
+                <!-- The input rides along; the server validates it again at 確定 -->
+                <input type="hidden" th:field="*{countedQuantity}">
+                <input type="hidden" th:field="*{expectedStock}">
+                <input type="hidden" th:field="*{note}">
+
+                <table class="table table-bordered align-middle mb-3">
+                    <tbody>
+                        <tr>
+                            <th class="table-light" style="width: 35%" th:text="#{product.name}">商品名</th>
+                            <td>
+                                <span th:text="${product.name}">消しゴム</span>
+                                <small class="text-muted font-monospace ms-1" th:text="${product.sku}">STA-0004</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="table-light" th:text="#{stock.adjust.bookStock}">帳簿在庫</th>
+                            <td class="text-end" id="confirm-book"
+                                th:text="${#numbers.formatInteger(adjustForm.expectedStock, 1, 'COMMA')}">20</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light" th:text="#{stock.adjust.counted}">実棚数</th>
+                            <td class="text-end fw-bold" id="confirm-counted"
+                                th:text="${#numbers.formatInteger(adjustForm.countedQuantity, 1, 'COMMA')}">18</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light" th:text="#{stock.adjust.difference}">差異</th>
+                            <!-- red when items are missing, blue when more were found -->
+                            <td class="text-end fs-5 fw-bold" id="confirm-difference"
+                                th:with="d=${adjustForm.difference}"
+                                th:classappend="${d < 0} ? 'text-danger' : (${d > 0} ? 'text-primary' : '')"
+                                th:text="${d > 0} ? '+' + ${#numbers.formatInteger(d, 1, 'COMMA')} : ${#numbers.formatInteger(d, 1, 'COMMA')}">-2</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light" th:text="#{stock.adjust.reason}">理由</th>
+                            <td th:text="${adjustForm.note}">破損</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div th:if="${adjustForm.difference == 0}" class="alert alert-secondary"
+                     th:text="#{stock.adjust.confirm.noDifference}">差異がないため、在庫は変更されません。</div>
+
+                <div class="d-flex gap-2">
+                    <!-- name="back" sends this button to StockController.adjustBack -->
+                    <button type="submit" name="back" value="true" class="btn btn-outline-secondary"
+                            th:text="#{stock.adjust.button.back}">修正する</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{stock.adjust.button.commit}">確定する</button>
+                </div>
+            </form>
+
+        </main>
+    </div>
+</body>
+</html>

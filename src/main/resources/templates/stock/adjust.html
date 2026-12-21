@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  ① 入力 (from StockController.adjustForm / adjustConfirm / adjustBack / adjust, when shown again)
+    product    : Product      the product (basic fields only)
+    adjustForm : AdjustForm   counted quantity, reason, and the hidden expectedStock
+-->
+<head th:replace="~{fragments/layout :: head(#{stock.adjust.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('stock')}"></div>
+        <main class="app-main" style="max-width: 700px">
+
+            <h1 class="h4 mb-1" th:text="#{stock.adjust.title}">棚卸調整</h1>
+            <!-- Where we are in 入力 → 確認 → 完了 -->
+            <p class="text-muted small mb-3" th:utext="#{stock.adjust.steps.input}">① 入力 → ② 確認 → ③ 完了</p>
+
+            <div th:replace="~{stock/fragments :: productCard(${product}, ${adjustForm.expectedStock})}"></div>
+
+            <form th:action="@{/stock/{id}/adjust/confirm(id=${product.id})}" th:object="${adjustForm}" method="post"
+                  class="card card-body bg-white">
+
+                <!-- e.g. 在庫数が変更されています（表示時 20 → 現在 18） -->
+                <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">エラー</div>
+                </div>
+                <div th:if="${#fields.hasErrors('expectedStock')}" class="alert alert-danger" th:errors="*{expectedStock}">エラー</div>
+
+                <!-- The stock this screen showed; checked again at 確定 -->
+                <input type="hidden" th:field="*{expectedStock}">
+
+                <div class="mb-3">
+                    <label for="countedQuantity" class="form-label">
+                        <span th:text="#{stock.adjust.counted}">実棚数</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="number" th:field="*{countedQuantity}" class="form-control" style="max-width: 12rem"
+                           min="0" autofocus
+                           th:classappend="${#fields.hasErrors('countedQuantity')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{countedQuantity}">エラーメッセージ</div>
+                    <div class="form-text" th:text="#{stock.adjust.counted.hint}">実際に数えた数量を入力してください</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="note" class="form-label">
+                        <span th:text="#{stock.adjust.reason}">理由</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <!-- Free text, with the usual reasons as suggestions (datalist) -->
+                    <input type="text" th:field="*{note}" class="form-control" maxlength="200" list="adjust-reasons"
+                           th:placeholder="#{stock.adjust.reason.placeholder}"
+                           th:classappend="${#fields.hasErrors('note')} ? 'is-invalid'">
+                    <datalist id="adjust-reasons">
+                        <option th:each="r : ${#strings.arraySplit(#messages.msg('stock.adjust.reason.suggestions'), ',')}"
+                                th:value="${r}">破損</option>
+                    </datalist>
+                    <div class="invalid-feedback" th:errors="*{note}">エラーメッセージ</div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" th:text="#{stock.adjust.button.confirm}">確認画面へ</button>
+                    <a th:href="@{/stock}" class="btn btn-outline-secondary" th:text="#{button.back}">戻る</a>
+                </div>
+            </form>
+
+        </main>
+    </div>
+</body>
+</html>
