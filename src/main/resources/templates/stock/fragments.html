@@ -7,6 +7,13 @@
                     : (${level.name() == 'LOW'} ? 'text-bg-warning' : 'text-bg-light border')"
       th:text="#{${level.messageKey}}">要発注</span>
 
+<!-- 区分のバッジ (MovementReason): 入荷 = green, 受注 = blue, キャンセル戻し = light blue, 棚卸調整 = yellow -->
+<span th:fragment="reasonBadge(reason)" class="badge"
+      th:classappend="${reason.name() == 'PURCHASE'} ? 'text-bg-success'
+                    : (${reason.name() == 'ORDER'} ? 'text-bg-primary'
+                    : (${reason.name() == 'CANCEL'} ? 'text-bg-info' : 'text-bg-warning'))"
+      th:text="#{${reason.messageKey}}">入荷</span>
+
 <!--
   対象商品のカード, at the top of 入荷 and 棚卸調整.
     product : Product   basic fields only (the category isn't loaded on these screens)

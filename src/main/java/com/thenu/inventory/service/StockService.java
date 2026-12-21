@@ -14,12 +14,13 @@ import com.thenu.inventory.exception.StockChangedException;
 import com.thenu.inventory.form.AdjustForm;
 import com.thenu.inventory.form.ReceiveForm;
 import com.thenu.inventory.form.StockSearchForm;
+import com.thenu.inventory.repository.MovementHistoryRow;
 import com.thenu.inventory.repository.ProductRepository;
 import com.thenu.inventory.repository.StockMovementRepository;
 
 /**
  * 在庫管理 (stock management): the stock list, 入荷 (receiving), 棚卸調整 (stock-count
- * adjustment); the movement history comes in the next step.
+ * adjustment) and the movement history (入出庫履歴).
  *
  * Kept apart from ProductService on purpose: ProductService edits the product MASTER
  * (name, price...) and never touches stock; this service is the only place that changes
@@ -56,6 +57,11 @@ public class StockService {
     public Product findProduct(Integer productId) {
         return productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
+    }
+
+    // 入出庫履歴: newest first, with 残高; reason null = every 区分
+    public Page<MovementHistoryRow> history(Integer productId, MovementReason reason, Pageable pageable) {
+        return stockMovementRepository.findHistory(productId, (reason == null) ? null : reason.name(), pageable);
     }
 
     // ---------- writing ----------

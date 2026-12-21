@@ -83,7 +83,7 @@
                         <th style="width: 140px" th:text="#{product.category}">カテゴリ</th>
                         <th style="width: 110px" class="text-end" th:text="#{stock.quantity}">現在庫</th>
                         <th style="width: 110px" class="text-end" th:text="#{product.reorderLevel}">発注点</th>
-                        <th style="width: 140px" class="text-center" th:text="#{label.actions}">操作</th>
+                        <th style="width: 190px" class="text-center" th:text="#{label.actions}">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -107,6 +107,8 @@
                                th:text="#{stock.receive.short}">入荷</a>
                             <a th:href="@{/stock/{id}/adjust(id=${p.id})}" class="btn btn-sm btn-outline-secondary"
                                th:text="#{stock.adjust.short}">調整</a>
+                            <a th:href="@{/stock/{id}/movements(id=${p.id})}" class="btn btn-sm btn-outline-secondary"
+                               th:text="#{stock.history.short}">履歴</a>
                         </td>
                     </tr>
                     <tr th:if="${products.empty}">

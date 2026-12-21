@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.thenu.inventory.entity.Product;
+import com.thenu.inventory.entity.enums.MovementReason;
 import com.thenu.inventory.exception.InactiveProductException;
 import com.thenu.inventory.exception.StockChangedException;
 import com.thenu.inventory.form.AdjustForm;
@@ -115,6 +116,32 @@ public class StockController {
 
     private String inactiveMessage(String productName, String sku) {
         return msg("stock.receive.error.inactive", productName, sku);
+    }
+
+    // ---------- 入出庫履歴 (movement history) ----------
+
+    // GET /stock/4/movements?reason=ADJUST&page=1   (reason empty or missing = every 区分)
+    @GetMapping("/{productId}/movements")
+    public String movements(@PathVariable Integer productId,
+                            @RequestParam(required = false) MovementReason reason,
+                            @RequestParam(defaultValue = "0") int page,
+                            Model model) {
+        Product product = stockService.findProduct(productId);     // unknown id → 404
+        model.addAttribute("product", product);
+        model.addAttribute("movements",
+                stockService.history(productId, reason, PageRequest.of(Math.max(page, 0), PAGE_SIZE)));
+        model.addAttribute("reasons", MovementReason.values());
+        model.addAttribute("reason", reason);
+        model.addAttribute("pageLinkBase", historyLinkBase(productId, reason));
+        return "stock/movements";
+    }
+
+    // "/stock/4/movements?reason=ADJUST&page=": paging keeps the 区分 filter
+    private static String historyLinkBase(Integer productId, MovementReason reason) {
+        UriComponentsBuilder b = UriComponentsBuilder.fromPath("/stock/{id}/movements");
+        if (reason != null) b.queryParam("reason", reason.name());
+        b.queryParam("page", "");
+        return b.buildAndExpand(productId).encode().toUriString();
     }
 
     // ---------- 棚卸調整 (stock-count adjustment): 入力 → 確認 → 完了 ----------
