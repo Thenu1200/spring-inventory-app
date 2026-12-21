@@ -190,7 +190,7 @@ class DashboardTest {
     }
 
     @Test
-    @DisplayName("SQLは件数に関係なく5回（本日・今月・出荷待ち・納期遅れ・在庫）")
+    @DisplayName("SQLは件数に関係なく最大9回（カード5 + 一覧3 + 要発注の件数1）。一覧の顧客名はJOIN FETCH（N+1なし）")
     void fixedNumberOfStatements() throws Exception {
         for (int i = 0; i < 5; i++) {
             orderAt(TODAY.atTime(8, i));
@@ -200,7 +200,7 @@ class DashboardTest {
 
         mockMvc.perform(get("/")).andExpect(status().isOk());
 
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(5);
+        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(9);
     }
 
     // ---------- helpers ----------

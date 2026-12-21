@@ -89,6 +89,120 @@
                 </div>
             </div>
 
+            <!-- ===================== to-do lists (at most 5 rows each) ===================== -->
+            <div class="row g-3 mb-3">
+
+                <!-- 出荷待ち, most urgent first -->
+                <div class="col-xl-7">
+                    <div class="card h-100" id="panel-awaiting">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" th:text="#{dashboard.list.awaiting}">出荷待ち（納期の近い順）</span>
+                            <a th:href="@{/orders(status='RECEIVED')}" class="small"
+                               th:text="#{dashboard.list.showAll}">すべて表示</a>
+                        </div>
+                        <div th:if="${d.awaitingOrders.isEmpty()}" class="card-body text-muted"
+                             th:text="#{dashboard.list.awaiting.empty}">出荷待ちの受注はありません。</div>
+                        <table th:unless="${d.awaitingOrders.isEmpty()}" class="table table-sm table-hover mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th th:text="#{dashboard.list.orderNumber}">受注番号</th>
+                                <th th:text="#{dashboard.list.customer}">顧客</th>
+                                <th th:text="#{dashboard.list.requested}">希望納期</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="u : ${d.awaitingOrders}" th:classappend="${u.overdue} ? 'table-danger'"
+                                th:attr="data-order-id=${u.order.id}">
+                                <td><a th:href="@{/orders/{id}(id=${u.order.id})}" th:text="${u.order.orderNumber}">ORD-20261208-0001</a></td>
+                                <td th:text="${u.order.customer.companyName}">株式会社テスト工業</td>
+                                <td th:switch="${u.due().name()}">
+                                    <span th:case="'NONE'" class="text-muted" th:text="#{dashboard.due.none}">指定なし</span>
+                                    <th:block th:case="*">
+                                        <span th:text="${#temporals.format(u.order.requestedDeliveryDate, 'M/d')}">12/15</span>
+                                        <span th:if="${u.overdue}" class="badge text-bg-danger ms-1"
+                                              th:text="#{dashboard.due.overdue(${u.daysLate()})}">6日遅れ</span>
+                                        <span th:if="${u.due().name() == 'TODAY'}" class="badge text-bg-warning ms-1"
+                                              th:text="#{dashboard.due.today}">本日</span>
+                                        <span th:if="${u.due().name() == 'TOMORROW'}" class="badge text-bg-light border ms-1"
+                                              th:text="#{dashboard.due.tomorrow}">明日</span>
+                                    </th:block>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 要発注の商品: the first rows of 在庫一覧 (lowOnly) -->
+                <div class="col-xl-5">
+                    <div class="card h-100" id="panel-reorder">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" th:text="#{dashboard.list.reorder}">要発注の商品</span>
+                            <a th:href="@{/stock(lowOnly=true)}" class="small"
+                               th:text="#{dashboard.list.showAll}">すべて表示</a>
+                        </div>
+                        <div th:if="${d.reorderProducts.isEmpty()}" class="card-body text-muted"
+                             th:text="#{dashboard.list.reorder.empty}">要発注の商品はありません。</div>
+                        <table th:unless="${d.reorderProducts.isEmpty()}" class="table table-sm table-hover mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th th:text="#{dashboard.list.product}">商品</th>
+                                <th class="text-end" th:text="#{dashboard.list.stockVsReorder}">在庫 / 発注点</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="p : ${d.reorderProducts}" th:attr="data-product-id=${p.id}"
+                                th:classappend="${p.stockLevel.name() == 'OUT'} ? 'table-danger' : 'table-warning'">
+                                <td>
+                                    <div th:text="${p.name}">消しゴム</div>
+                                    <small class="text-muted font-monospace" th:text="${p.sku}">STA-0004</small>
+                                </td>
+                                <td class="text-end">
+                                    <span class="fw-bold" th:text="${p.stockQuantity}">20</span>
+                                    / <span th:text="${p.reorderLevel}">30</span>
+                                </td>
+                                <td class="text-end">
+                                    <a th:href="@{/stock/{id}/receive(id=${p.id})}" class="btn btn-sm btn-outline-primary"
+                                       th:text="#{dashboard.list.receive}">入荷</a>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 最近の受注: newest first, any status -->
+            <div class="card mb-3" id="panel-recent">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold" th:text="#{dashboard.list.recent}">最近の受注</span>
+                    <a th:href="@{/orders}" class="small" th:text="#{dashboard.list.showAll}">すべて表示</a>
+                </div>
+                <div th:if="${d.recentOrders.isEmpty()}" class="card-body text-muted"
+                     th:text="#{dashboard.list.recent.empty}">受注はまだありません。</div>
+                <table th:unless="${d.recentOrders.isEmpty()}" class="table table-sm table-hover mb-0 align-middle">
+                    <thead>
+                    <tr>
+                        <th th:text="#{dashboard.list.orderDate}">受注日時</th>
+                        <th th:text="#{dashboard.list.orderNumber}">受注番号</th>
+                        <th th:text="#{dashboard.list.customer}">顧客</th>
+                        <th class="text-end" th:text="#{dashboard.list.total}">合計（税込）</th>
+                        <th th:text="#{dashboard.list.status}">状態</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="o : ${d.recentOrders}" th:attr="data-order-id=${o.id}">
+                        <td th:text="${#temporals.format(o.orderDate, 'M/d HH:mm')}">12/20 18:43</td>
+                        <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.orderNumber}">ORD-20261220-0001</a></td>
+                        <td th:text="${o.customer.companyName}">さくらオフィス株式会社</td>
+                        <td class="text-end" th:text="'¥' + ${#numbers.formatInteger(o.total, 1, 'COMMA')}">¥2,527</td>
+                        <td><span th:replace="~{orders/fragments :: statusBadge(${o.status})}">受付</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <p class="form-text" th:text="#{dashboard.note}">受注金額は税抜、キャンセルを除きます。</p>
 
         </main>

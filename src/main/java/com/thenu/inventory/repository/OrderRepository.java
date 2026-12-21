@@ -2,6 +2,7 @@ package com.thenu.inventory.repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -115,4 +116,23 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
               AND o.requestedDeliveryDate < :today
             """)
     long countOverdue(@Param("today") LocalDate today);
+
+    /**
+     * 出荷待ち, most urgent first: overdue (oldest 希望納期 first) → due today → later → no date LAST.
+     * MySQL sorts NULL first in ASC order, so the CASE puts orders without a date at the end
+     * (otherwise they would jump above the overdue ones).
+     * Returns a List, not a Page: the Pageable only adds LIMIT, and no COUNT query runs.
+     * JOIN FETCH: the company name is on every row, without one extra query per order (N+1).
+     */
+    @Query("""
+            SELECT o FROM Order o JOIN FETCH o.customer
+            WHERE o.status = com.thenu.inventory.entity.enums.OrderStatus.RECEIVED
+            ORDER BY CASE WHEN o.requestedDeliveryDate IS NULL THEN 1 ELSE 0 END,
+                     o.requestedDeliveryDate, o.orderDate, o.id
+            """)
+    List<Order> findAwaitingShipment(Pageable pageable);
+
+    // 最近の受注: the newest orders of any status (List + Pageable = LIMIT without COUNT)
+    @Query("SELECT o FROM Order o JOIN FETCH o.customer ORDER BY o.orderDate DESC, o.id DESC")
+    List<Order> findRecent(Pageable pageable);
 }
