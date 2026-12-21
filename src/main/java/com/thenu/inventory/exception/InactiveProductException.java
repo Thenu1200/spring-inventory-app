@@ -1,6 +1,6 @@
 package com.thenu.inventory.exception;
 
-// A deactivated product (e.g. 廃番, discontinued) can't be ordered
+// A deactivated product (e.g. 廃番, discontinued) can't be ordered or received (入荷)
 public class InactiveProductException extends RuntimeException {
 
     private final String sku;

@@ -44,6 +44,10 @@ public class StockMovement {
     @JoinColumn(name = "order_id")
     private Order order;
 
+    // 備考 (V4): e.g. a delivery slip number for 入荷, the reason for a 棚卸調整. Optional.
+    @Column(length = 200)
+    private String note;
+
     // Set by MySQL (DEFAULT CURRENT_TIMESTAMP)
     @Column(insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -51,11 +55,22 @@ public class StockMovement {
     protected StockMovement() {
     }
 
+    // For orders and cancellations: linked to an order, no note
     public StockMovement(Product product, int changeQty, MovementReason reason, Order order) {
+        this(product, changeQty, reason, order, null);
+    }
+
+    // For 入荷 / 棚卸調整: no order, an optional note
+    public StockMovement(Product product, int changeQty, MovementReason reason, String note) {
+        this(product, changeQty, reason, null, note);
+    }
+
+    private StockMovement(Product product, int changeQty, MovementReason reason, Order order, String note) {
         this.product = product;
         this.changeQty = changeQty;
         this.reason = reason;
         this.order = order;
+        this.note = note;
     }
 
     // ---------- Getters (no setters: history is never changed) ----------
@@ -78,6 +93,10 @@ public class StockMovement {
 
     public Order getOrder() {
         return order;
+    }
+
+    public String getNote() {
+        return note;
     }
 
     public LocalDateTime getCreatedAt() {

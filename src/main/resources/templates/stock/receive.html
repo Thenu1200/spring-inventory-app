@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Model (from StockController.receiveForm / receive):
+    product     : Product       the product being received (basic fields only: no category, which isn't loaded)
+    receiveForm : ReceiveForm   quantity and note, with validation errors when shown again
+-->
+<head th:replace="~{fragments/layout :: head(#{stock.receive.title})}"></head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+    <div class="d-flex">
+        <div th:replace="~{fragments/layout :: sidebar('stock')}"></div>
+        <main class="app-main" style="max-width: 700px">
+
+            <h1 class="h4 mb-3" th:text="#{stock.receive.title}">入荷登録</h1>
+
+            <!-- ===================== 対象商品 ===================== -->
+            <div class="card card-body bg-white mb-3">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="fs-5" th:text="${product.name}">消しゴム</div>
+                        <small class="text-muted font-monospace" th:text="${product.sku}">STA-0004</small>
+                    </div>
+                    <span th:replace="~{stock/fragments :: levelBadge(${product.stockLevel})}">要発注</span>
+                </div>
+                <dl class="row mb-0 mt-2">
+                    <dt class="col-4" th:text="#{stock.quantity}">現在庫</dt>
+                    <dd class="col-8 mb-1 fw-bold" id="current-stock"
+                        th:text="${#numbers.formatInteger(product.stockQuantity, 1, 'COMMA')}">20</dd>
+                    <dt class="col-4" th:text="#{product.reorderLevel}">発注点</dt>
+                    <dd class="col-8 mb-0" th:text="${#numbers.formatInteger(product.reorderLevel, 1, 'COMMA')}">30</dd>
+                </dl>
+            </div>
+
+            <!-- ===================== 入荷内容 ===================== -->
+            <form th:action="@{/stock/{id}/receive(id=${product.id})}" th:object="${receiveForm}" method="post"
+                  class="card card-body bg-white"
+                  onsubmit="this.querySelector('button[type=submit]').disabled = true; return true;">
+
+                <div class="mb-3">
+                    <label for="quantity" class="form-label">
+                        <span th:text="#{stock.receive.quantity}">入荷数</span>
+                        <span class="badge bg-danger ms-1" th:text="#{label.required}">必須</span>
+                    </label>
+                    <input type="number" th:field="*{quantity}" class="form-control" style="max-width: 12rem"
+                           min="1" max="99999" autofocus
+                           th:classappend="${#fields.hasErrors('quantity')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{quantity}">エラーメッセージ</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="note" class="form-label">
+                        <span th:text="#{stock.note}">備考</span>
+                        <span class="badge bg-secondary ms-1" th:text="#{label.optional}">任意</span>
+                    </label>
+                    <input type="text" th:field="*{note}" class="form-control" maxlength="200"
+                           th:placeholder="#{stock.receive.note.placeholder}"
+                           th:classappend="${#fields.hasErrors('note')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:errors="*{note}">エラーメッセージ</div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" th:text="#{stock.receive.button}">入荷を登録する</button>
+                    <a th:href="@{/stock}" class="btn btn-outline-secondary" th:text="#{button.back}">戻る</a>
+                </div>
+            </form>
+
+        </main>
+    </div>
+</body>
+</html>

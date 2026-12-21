@@ -17,6 +17,9 @@
 
             <h1 class="h4 mb-3" th:text="#{stock.list.title}">在庫一覧</h1>
 
+            <div th:if="${message}" class="alert alert-success" th:text="${message}">入荷しました</div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}">エラー</div>
+
             <!-- ===================== 在庫状況 (summary) ===================== -->
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                 <div class="card border-danger" style="min-width: 10rem">
@@ -80,6 +83,7 @@
                         <th style="width: 140px" th:text="#{product.category}">カテゴリ</th>
                         <th style="width: 110px" class="text-end" th:text="#{stock.quantity}">現在庫</th>
                         <th style="width: 110px" class="text-end" th:text="#{product.reorderLevel}">発注点</th>
+                        <th style="width: 90px" class="text-center" th:text="#{label.actions}">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -98,9 +102,13 @@
                         <td th:text="${p.category.name}">文房具</td>
                         <td class="text-end fw-bold" th:text="${#numbers.formatInteger(p.stockQuantity, 1, 'COMMA')}">150</td>
                         <td class="text-end text-muted" th:text="${#numbers.formatInteger(p.reorderLevel, 1, 'COMMA')}">50</td>
+                        <td class="text-center">
+                            <a th:href="@{/stock/{id}/receive(id=${p.id})}" class="btn btn-sm btn-outline-primary text-nowrap"
+                               th:text="#{stock.receive.short}">入荷</a>
+                        </td>
                     </tr>
                     <tr th:if="${products.empty}">
-                        <td colspan="6" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
+                        <td colspan="7" class="text-center text-muted" th:text="#{list.empty}">データがありません</td>
                     </tr>
                 </tbody>
             </table>

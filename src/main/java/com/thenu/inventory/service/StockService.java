@@ -6,26 +6,38 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.thenu.inventory.entity.Product;
+import com.thenu.inventory.entity.StockMovement;
+import com.thenu.inventory.entity.enums.MovementReason;
+import com.thenu.inventory.exception.InactiveProductException;
+import com.thenu.inventory.exception.ProductNotFoundException;
+import com.thenu.inventory.form.ReceiveForm;
 import com.thenu.inventory.form.StockSearchForm;
 import com.thenu.inventory.repository.ProductRepository;
+import com.thenu.inventory.repository.StockMovementRepository;
 
 /**
- * 在庫管理 (stock management): the stock list now; 入荷 (receiving), 棚卸調整 (stock-count
+ * 在庫管理 (stock management): the stock list, 入荷 (receiving); 棚卸調整 (stock-count
  * adjustment) and the movement history come in the next steps.
  *
  * Kept apart from ProductService on purpose: ProductService edits the product MASTER
  * (name, price...) and never touches stock; this service is the only place that changes
- * stock outside of orders.
+ * stock outside of orders. Every change here follows the same three steps as an order:
+ * lock the product, change the stock, record a movement.
  */
 @Service
 @Transactional(readOnly = true)
 public class StockService {
 
     private final ProductRepository productRepository;
+    private final StockMovementRepository stockMovementRepository;
 
-    public StockService(ProductRepository productRepository) {
+    public StockService(ProductRepository productRepository,
+                        StockMovementRepository stockMovementRepository) {
         this.productRepository = productRepository;
+        this.stockMovementRepository = stockMovementRepository;
     }
+
+    // ---------- reading ----------
 
     // 在庫一覧: one page of active products, most urgent first, each with its category
     public Page<Product> search(StockSearchForm criteria, Pageable pageable) {
@@ -36,5 +48,40 @@ public class StockService {
     // 在庫切れ N件・要発注 N件 (over all active products, not just the filtered ones)
     public StockSummary summary() {
         return productRepository.stockSummary();
+    }
+
+    // For the 入荷 screen header (no lock: only showing it)
+    public Product findProduct(Integer productId) {
+        return productRepository.findById(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+    }
+
+    // ---------- writing ----------
+
+    /**
+     * 入荷: stock in from a supplier, recorded as a PURCHASE movement (+quantity).
+     *
+     * Locked even though stock only goes UP: increaseStock() reads the stock, adds, and writes
+     * it back. Two receipts that both read 20 before either writes would save 50 and 30, and one
+     * receipt would vanish (a lost update / 更新の消失). With the lock the second one waits.
+     * Only one product is locked, so this can never deadlock with an order.
+     *
+     * Inactive (廃番) products are refused: they're no longer purchased. Goods that arrive
+     * anyway can be recorded by a 棚卸調整 with a note.
+     */
+    @Transactional
+    public StockChange receive(Integer productId, ReceiveForm form) {
+        Product product = productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+        if (!product.getIsActive()) {
+            throw new InactiveProductException(product.getSku(), product.getName());
+        }
+
+        int before = product.getStockQuantity();
+        product.increaseStock(form.getQuantity());     // saved by dirty checking at commit
+        stockMovementRepository.save(
+                new StockMovement(product, form.getQuantity(), MovementReason.PURCHASE, form.getNote()));
+
+        return new StockChange(product.getSku(), product.getName(), before, product.getStockQuantity());
     }
 }
