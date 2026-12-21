@@ -89,6 +89,22 @@
                 </div>
             </div>
 
+            <!-- ===================== 受注金額の推移 (sales chart) ===================== -->
+            <div class="card mb-4" id="panel-chart" th:with="c=${d.salesChart}">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-bold" th:text="#{dashboard.chart.title}">受注金額の推移（直近14日・税抜）</span>
+                    <span class="small text-muted" id="chart-summary"
+                          th:text="#{dashboard.chart.summary(${#numbers.formatInteger(c.total(), 1, 'COMMA')}, ${#numbers.formatInteger(c.average(), 1, 'COMMA')}, ${c.orderCount()})}">14日間合計 ¥33,620 ／ 1日平均 ¥2,401 ／ 2件</span>
+                </div>
+                <div class="card-body">
+                    <!-- A canvas is invisible to screen readers: the aria-label and the summary above say it in words -->
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="sales-chart" role="img"
+                                th:aria-label="#{dashboard.chart.aria(${#numbers.formatInteger(c.total(), 1, 'COMMA')})}"></canvas>
+                    </div>
+                </div>
+            </div>
+
             <!-- ===================== to-do lists (at most 5 rows each) ===================== -->
             <div class="row g-3 mb-3">
 
@@ -207,5 +223,20 @@
 
         </main>
     </div>
+
+    <!-- The chart's data, written by Thymeleaf as escaped JSON (never build JS strings by hand: XSS) -->
+    <script th:inline="javascript">
+        window.salesChartData = {
+            labels:   /*[[${dashboard.salesChart.labels()}]]*/ [],
+            amounts:  /*[[${dashboard.salesChart.amounts()}]]*/ [],
+            weekends: /*[[${dashboard.salesChart.weekends()}]]*/ [],
+            amountLabel: /*[[#{dashboard.chart.amountLabel}]]*/ "受注金額（税抜）"
+        };
+    </script>
+    <!-- Chart.js only on this page; integrity (SRI): the browser refuses the file if the CDN serves anything else -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+            integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+            crossorigin="anonymous"></script>
+    <script th:src="@{/js/dashboard-chart.js}"></script>
 </body>
 </html>

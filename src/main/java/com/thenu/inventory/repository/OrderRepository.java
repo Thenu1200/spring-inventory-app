@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.thenu.inventory.entity.Order;
 import com.thenu.inventory.entity.enums.OrderStatus;
+import com.thenu.inventory.service.DailySales;
 import com.thenu.inventory.service.OrderStats;
 
 import jakarta.persistence.LockModeType;
@@ -135,4 +136,21 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     // 最近の受注: the newest orders of any status (List + Pageable = LIMIT without COUNT)
     @Query("SELECT o FROM Order o JOIN FETCH o.customer ORDER BY o.orderDate DESC, o.id DESC")
     List<Order> findRecent(Pageable pageable);
+
+    /**
+     * 受注金額の推移: one row per day that HAS orders in [from, before), cancelled excluded.
+     * Days without orders are missing here; DashboardService fills them in with 0.
+     * CAST(... AS LocalDate) becomes MySQL's DATE(). The WHERE compares order_date itself,
+     * not DATE(order_date), so an index on order_date can still be used.
+     */
+    @Query("""
+            SELECT new com.thenu.inventory.service.DailySales(
+                       CAST(o.orderDate AS LocalDate), COUNT(o), COALESCE(SUM(o.subtotal), 0L))
+            FROM Order o
+            WHERE o.status <> com.thenu.inventory.entity.enums.OrderStatus.CANCELLED
+              AND o.orderDate >= :from
+              AND o.orderDate < :before
+            GROUP BY CAST(o.orderDate AS LocalDate)
+            """)
+    List<DailySales> dailySales(@Param("from") LocalDateTime from, @Param("before") LocalDateTime before);
 }

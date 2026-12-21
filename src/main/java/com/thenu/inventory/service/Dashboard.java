@@ -18,6 +18,7 @@ import com.thenu.inventory.entity.Product;
  * awaitingOrders   : 出荷待ち, most urgent first (at most 5)
  * reorderProducts  : 要発注の商品, most urgent first (at most 5, the first rows of 在庫一覧 lowOnly)
  * recentOrders     : 最近の受注, newest first, any status (at most 5)
+ * salesChart       : 受注金額の推移, the last 14 days including today (0 on days without orders)
  */
 public record Dashboard(LocalDate today,
                         OrderStats todayOrders,
@@ -27,7 +28,8 @@ public record Dashboard(LocalDate today,
                         StockSummary stock,
                         List<UrgentOrder> awaitingOrders,
                         List<Product> reorderProducts,
-                        List<Order> recentOrders) {
+                        List<Order> recentOrders,
+                        SalesChart salesChart) {
 
     // For the card links: the order list filters by an INCLUSIVE dateTo
     public LocalDate monthStart() {

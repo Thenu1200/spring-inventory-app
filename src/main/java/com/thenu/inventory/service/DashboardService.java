@@ -3,6 +3,9 @@ package com.thenu.inventory.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ import com.thenu.inventory.repository.OrderRepository;
 public class DashboardService {
 
     public static final int LIST_SIZE = 5;
+    public static final int CHART_DAYS = 14;
 
     private final OrderRepository orderRepository;
     private final StockService stockService;
@@ -67,6 +71,25 @@ public class DashboardService {
                 stockService.summary(),
                 awaiting,
                 reorder,
-                orderRepository.findRecent(top));
+                orderRepository.findRecent(top),
+                salesChart(today));
+    }
+
+    /**
+     * The last CHART_DAYS days including today, in date order, with 0 on days without orders.
+     * The query only returns days that HAVE orders; without this loop the chart would jump
+     * from 12/8 straight to 12/12, and an empty day would look like a missing one.
+     */
+    private SalesChart salesChart(LocalDate today) {
+        LocalDate first = today.minusDays(CHART_DAYS - 1);
+        Map<LocalDate, DailySales> byDay = orderRepository
+                .dailySales(first.atStartOfDay(), today.plusDays(1).atStartOfDay())
+                .stream()
+                .collect(Collectors.toMap(DailySales::day, Function.identity()));
+
+        List<DailySales> days = first.datesUntil(today.plusDays(1))
+                .map(day -> byDay.getOrDefault(day, DailySales.none(day)))
+                .toList();
+        return new SalesChart(days);
     }
 }
